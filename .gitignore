@@ -1,0 +1,26 @@
+# Real personal records, exports, and credentials belong outside Git.
+# Use these root directories for local sensitive material, not software.
+/personal-data/
+/exports/
+/credentials/
+/secrets/
+/local/
+
+# Environment secrets; keep only nonsecret examples.
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Machine-local environment and orchestration state.
+/.devenv/
+/.moon/cache/
+.DS_Store
+
+# Dependency installations and tool caches, not manifests or lockfiles.
+node_modules/
+.cache/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
