@@ -1,0 +1,26 @@
+<!-- Adapted from Matt Pocock's pr skill (bbadaa63):
+https://github.com/mattpocock/skills/blob/bbadaa631c37af594e5a05c9cefacd9956136b18/skills/engineering/pr/SKILL.md
+Keep prose lean; use GLOSSARY.md terms. Remove guidance and unused placeholders. -->
+## Summary
+
+Multica: <!-- MIT-… and issue link -->
+
+<!-- Smallest useful visual: diff-sketch, tree, diagram, or screenshot. -->
+
+## Evidence
+
+- **Before:** <!-- Concrete observed behavior or failing output. -->
+- **After:** <!-- Concrete observed behavior or passing output. -->
+- **Checks:** <!-- Exact commands and results; use disposable data. -->
+- **Not run / gaps:** <!-- Explicit omissions, platforms, and remaining uncertainty; “None” if none. -->
+
+<!-- Redact secrets and real personal data. Live Operations are not Checks;
+record any explicitly authorized Operation separately, never as a Check dependency. -->
+
+## Merge Danger
+
+**Door:** <!-- One-way or two-way; why? -->
+
+**Blast radius:** <!-- Affected apps, libraries, data, or workflows. -->
+
+**Rollback:** <!-- Concrete reversal, or irreversible consequences and recovery. -->
