@@ -1,0 +1,3 @@
+projects:
+  - 'apps/**/moon.yml'
+  - 'libs/**/moon.yml'
