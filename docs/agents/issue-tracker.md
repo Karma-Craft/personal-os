@@ -52,6 +52,8 @@ does not express a blocking dependency. Leave the parent unchanged.
 
 ## Labels
 
+Label names use lowercase words separated by dashes; this convention does not
+apply to custom field option names.
 Use the exact names and meanings in [triage-labels.md](triage-labels.md).
 For `/to-tickets`, apply `ready-for-agent` to each approved slice unless instructed
 otherwise. Resolve its label UUID in the same workspace, then attach it to the

@@ -1,14 +1,14 @@
-## Commits
+## Version control
 
-Use Conventional Commits: `type(optional-scope): short description`.
+Before creating branches, commits, or pull requests, see [version-control.md](docs/agents/version-control.md).
 
 ## Agent skills
 
 ### Issue tracker
-Track this repo’s issues in Multica. Before reading, creating, or updating a ticket, see `docs/agents/issue-tracker.md`.
+Track this repo’s issues in Multica. Before reading, creating, or updating a ticket, see [issue-tracker.md](docs/agents/issue-tracker.md).
 
 ### Triage labels
-Use the five default triage labels. For their meanings, see `docs/agents/triage-labels.md`.
+Use the five default triage labels. For their meanings, see [triage-labels.md](docs/agents/triage-labels.md).
 
 ### Domain docs
-This repo has a single domain context. Before exploring or proposing changes, see `docs/agents/domain.md`.
+This repo has a single domain context. Before exploring or proposing changes, see [domain.md](docs/agents/domain.md).

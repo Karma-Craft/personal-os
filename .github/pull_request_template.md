@@ -1,6 +1,7 @@
 <!-- Adapted from Matt Pocock's pr skill (bbadaa63):
 https://github.com/mattpocock/skills/blob/bbadaa631c37af594e5a05c9cefacd9956136b18/skills/engineering/pr/SKILL.md
 Keep prose lean; use GLOSSARY.md terms. Remove guidance and unused placeholders. -->
+<!-- PR title must use Conventional Commits format, e.g. docs(onboarding): clarify shell setup. -->
 ## Summary
 
 Multica: <!-- MIT-… and issue link -->
