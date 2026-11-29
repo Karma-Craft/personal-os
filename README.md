@@ -37,19 +37,12 @@ CodeGraph for development only; applications still choose their own runtimes.
 
 ### CodeGraph
 
-From the root of the intended checkout or worktree, inside `devenv shell`,
-install the local CLI and check its version:
-
-```sh
-npm ci
-./node_modules/.bin/codegraph --version
-```
-
-Neither shell entry nor installation indexes files or installs Git hooks.
-When you want an index, run `./node_modules/.bin/codegraph init` once in
-that checkout, interactively. Decline any optional hooks or integrations.
-The index stays in the Git-ignored `.codegraph/` directory. After edits,
-refresh it explicitly, then query a symbol by name:
+The first interactive `devenv shell` in a checkout runs `setup-shell.sh`.
+It uses `npm install` if the pinned CLI is missing or out of date, then
+indexes the checkout if it has no `.codegraph/codegraph.db`. Setup installs
+no Git hooks or editor integrations. Later entries reuse the local binary
+and index; CI and noninteractive shells skip setup. After edits, refresh
+the index explicitly, then query a symbol by name:
 
 ```sh
 ./node_modules/.bin/codegraph sync
@@ -58,6 +51,12 @@ refresh it explicitly, then query a symbol by name:
 
 Replace `<symbol>` with the name to look up. No watcher or MCP server starts
 by default. CodeGraph telemetry is disabled in the dev shell.
+
+To use the index in OpenCode, start OpenCode at the checkout root after
+the interactive shell has completed setup. Open
+`/mcps`, select `codegraph`, and connect. The project configuration runs
+the pinned binary from this checkout; no global setup is needed. Use
+`/mcps` to disconnect when finished.
 
 ## Add the first real project
 
