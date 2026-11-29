@@ -88,5 +88,6 @@ suitable real module, make a disposable isolated copy with no links to live
 data. Mutator workers symlink other project files, so an offline test command
 alone is not sufficient: inspect tests and their dependencies for local writes
 and ensure those writes are safe in the copy. Then use an offline test command
-before deciding whether thresholds make sense. The existing `setup-shell.sh` is
-not a supported source language; no real module is available yet.
+before deciding whether thresholds make sense. The existing
+`scripts/setup-shell.sh` is not a supported source language; no real module is
+available yet.

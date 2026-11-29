@@ -37,7 +37,7 @@ CodeGraph for development only; applications still choose their own runtimes.
 
 ### CodeGraph
 
-The first interactive `devenv shell` in a checkout runs `setup-shell.sh`.
+The first interactive `devenv shell` in a checkout runs `scripts/setup-shell.sh`.
 It uses `npm install` if the pinned CLI is missing or out of date, then
 indexes the checkout if it has no `.codegraph/codegraph.db`. Setup installs
 no Git hooks or editor integrations. Later entries reuse the local binary
