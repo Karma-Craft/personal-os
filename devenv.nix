@@ -42,21 +42,26 @@ in
   packages = [
     pkgs.moon
     pkgs.nodejs
-    pkgs.python3
-    python.coverage
-    (reportTool {
-      name = "crapper";
-      rev = "fdd0c01387e4211c74b23c2cdd11c06d90883838";
-      hash = "sha256-RFink996lOjPiUdQ4Ix/H2IJ201mkDh0q5TdTZSCS0I=";
-      parserModule = "src/crapper/languages/treesitter.py";
-    })
-    (reportTool {
-      name = "dryer";
-      rev = "ad371d460854b937039410d2c3889a4da94a753a";
-      hash = "sha256-kNe/rYIa7eRrrq3xDEJDIdLXzl9o4iAy4iRDj87tXnk=";
-      parserModule = "src/dryer/treesitter.py";
-    })
   ];
+
+  profiles.reports.module = {
+    packages = [
+      pkgs.python3
+      python.coverage
+      (reportTool {
+        name = "crapper";
+        rev = "fdd0c01387e4211c74b23c2cdd11c06d90883838";
+        hash = "sha256-RFink996lOjPiUdQ4Ix/H2IJ201mkDh0q5TdTZSCS0I=";
+        parserModule = "src/crapper/languages/treesitter.py";
+      })
+      (reportTool {
+        name = "dryer";
+        rev = "ad371d460854b937039410d2c3889a4da94a753a";
+        hash = "sha256-kNe/rYIa7eRrrq3xDEJDIdLXzl9o4iAy4iRDj87tXnk=";
+        parserModule = "src/dryer/treesitter.py";
+      })
+    ];
+  };
 
   env.CODEGRAPH_DIR = ".codegraph";
   env.CODEGRAPH_TELEMETRY = "0";

@@ -44,32 +44,49 @@ The devenv pins [Crapper](https://github.com/unclebob/crapper) and
 [Dryer](https://github.com/unclebob/dryer) by source revision. Nix supplies
 their parser bundle; the packages remove upstream's runtime parser download
 and do not use the upstream virtualenv installers. Bootstrap may need network
-access. These model-free Checks are local and advisory, not CI gates.
+access. These model-free Checks are local and advisory, not CI gates. The
+default devenv shell does not include the report tools or fixture runtime.
+The pinned parser bundle does not support Intel macOS (`x86_64-darwin`).
 
-From a `devenv shell`, run the disposable Python fixture's normal test command
-and export its coverage before analyzing it:
+From the repo root, enter `devenv --profile reports shell`. Run the fixture's
+normal tests and both reports in a temporary copy of its two Python files:
 
 ```sh
-cd fixtures/report-checks
-rm -f .coverage target/coverage/python/lcov.info
-mkdir -p target/coverage/python
-coverage run --source=. -m unittest &&
-  coverage lcov -o target/coverage/python/lcov.info &&
-  test -s target/coverage/python/lcov.info &&
-  grep -q '^SF:.*example.py$' target/coverage/python/lcov.info &&
-  crapper --use-existing-coverage example.py &&
+(
+  set -e
+  cd fixtures/report-checks
+  fixture=$PWD
+  rm -f .metrics/crap.edn .metrics/dry.edn
+  run=$(mktemp -d)
+  trap 'rm -rf "$run"' EXIT
+  cp example.py test_example.py "$run/"
+  cd "$run"
+  mkdir -p target/coverage/python
+  coverage run --source=. -m unittest
+  coverage lcov -o target/coverage/python/lcov.info
+  test -s target/coverage/python/lcov.info
+  grep -q '^SF:.*example\.py$' target/coverage/python/lcov.info
+  crapper --use-existing-coverage example.py
+  test -s .metrics/crap.edn
   dryer example.py
+  test -s .metrics/dry.edn
+  mkdir -p "$fixture/.metrics"
+  cp .metrics/crap.edn .metrics/dry.edn "$fixture/.metrics/"
+)
 ```
 
-Stop if the test, export, report verification, or either tool fails; do not
-interpret an old snapshot. In particular, Crapper's default coverage mode can
-install dependencies or treat failed/missing coverage as 0% and still emit a
-snapshot. Always verify a fresh report from the project's own tests before
-using `--use-existing-coverage`; the example's path and content check is
-specific to this fixture. The successful commands replace ignored
-`fixtures/report-checks/.metrics/crap.edn` and
-`fixtures/report-checks/.metrics/dry.edn`; coverage data is ignored under
-`fixtures/report-checks/target/` and `.coverage`. Do not commit reports.
+Crapper can also read `coverage/**/lcov.info`; the temporary copy isolates it
+from stale reports without deleting any existing fixture coverage. Crapper's
+default coverage mode can install dependencies or treat failed/missing
+coverage as 0% and still emit a snapshot. Always verify fresh coverage from
+the project's own tests before using `--use-existing-coverage`; the LCOV
+path and content check above is specific to this fixture.
+
+The recipe clears both old snapshots first and copies back the new, nonempty
+reports only after both tools succeed. `No source files to analyze` is a
+failed run even if the tool exits zero: it does not recreate the snapshot.
+Inspect the ignored reports in `fixtures/report-checks/.metrics/` only after
+the recipe succeeds. Do not commit reports.
 
 `risk` is deliberately complex and barely tested; `invoice` and `receipt`
 are deliberate duplicates. A standards reviewer should inspect the source and
