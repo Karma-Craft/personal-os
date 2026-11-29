@@ -60,6 +60,12 @@ devenv --profile reports shell -- bash <<'SH'
   set -e
   cd fixtures/report-checks
   fixture=$PWD
+  for path in .metrics .metrics/mutate .metrics/crap.edn .metrics/dry.edn .metrics/mutate/example.edn; do
+    if [ -L "$path" ]; then
+      echo "Refusing symlink report path: $path" >&2
+      exit 1
+    fi
+  done
   rm -f .metrics/crap.edn .metrics/dry.edn .metrics/mutate/example.edn
   run=$(mktemp -d)
   trap 'rm -rf "$run"' EXIT
@@ -96,8 +102,10 @@ fresh LCOV from the normal tests: automatic coverage can install dependencies,
 and Crapper can still report when coverage fails or is missing. Mutator
 runs the same test command on the unmutated copy and on its workers.
 
-The recipe clears only the three old report files and copies back fresh,
-nonempty reports only after all three tools finish successfully. Mutator's
+The recipe rejects symlink report directories and files before clearing anything.
+Do not run it concurrently with changes to those paths. It clears only the three
+old report files and copies back fresh, nonempty reports only after all three
+tools finish successfully. Mutator's
 exit `3` means a mutant survived, not a failed Check; exit `2` means the
 baseline or worker setup failed. A missing snapshot (including when no source
 files are found despite exit `0`) is a failed run. Inspect `crap.edn`,
@@ -115,10 +123,13 @@ a missing assertion or be equivalent to the original; sites on uncovered
 lines are not run and are not survivors. Review the changes, not just the score.
 When comparing runs, ignore Mutator's `:tested-at` timestamp.
 
-These reports have no failure thresholds. Try them on the first suitable real
-module with an offline test command before deciding whether thresholds make
-sense. The existing `setup-shell.sh` is not a supported source language; no
-real module is available yet.
+These reports have no failure thresholds. Before trying them on the first
+suitable real module, make a disposable isolated copy with no links to live
+data. Mutator workers symlink other project files, so an offline test command
+alone is not sufficient: inspect tests and their dependencies for local writes
+and ensure those writes are safe in the copy. Then use an offline test command
+before deciding whether thresholds make sense. The existing `setup-shell.sh` is
+not a supported source language; no real module is available yet.
 
 ## Safe Git boundary
 
