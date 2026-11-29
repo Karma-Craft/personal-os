@@ -6,6 +6,9 @@
         "type": "local",
         "command": ["./node_modules/.bin/codegraph", "serve", "--mcp"],
         "cwd": ".",
+        "environment": {
+          "CODEGRAPH_DIR": ".codegraph"
+        },
         "disabled": true
       }
     }

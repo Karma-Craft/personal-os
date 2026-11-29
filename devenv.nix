@@ -5,6 +5,7 @@
     pkgs.nodejs
   ];
 
+  env.CODEGRAPH_DIR = ".codegraph";
   env.CODEGRAPH_TELEMETRY = "0";
 
   enterShell = ''
