@@ -58,7 +58,7 @@ skips interactive CodeGraph setup:
 ```sh
 devenv --profile reports shell -- bash <<'SH'
   set -e
-  cd fixtures/report-checks
+  cd ./fixtures/report-checks
   fixture=$PWD
   for path in .metrics .metrics/mutate .metrics/crap.edn .metrics/dry.edn .metrics/mutate/example.edn; do
     if [ -L "$path" ]; then
