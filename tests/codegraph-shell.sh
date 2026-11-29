@@ -7,10 +7,12 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/checkout" "$tmp/home"
 cd "$tmp/checkout"
 cp "$root"/{devenv.nix,devenv.yaml,devenv.lock,.gitignore} .
-git init -q
-printf 'def first_symbol(): pass\n' > sample.py
+# Git hooks and callers can export repository, index, and config overrides.
+for var in "${!GIT_@}"; do unset "$var"; done
 unset DEVENV_ROOT PERSONAL_OS_SKIP_CODEGRAPH NODE_OPTIONS XDG_CONFIG_HOME XDG_DATA_HOME
 export HOME="$tmp/home" SHELL="$(command -v bash)"
+git init -q
+printf 'def first_symbol(): pass\n' > sample.py
 shell() { devenv --no-tui shell "$@"; }
 
 shell which codegraph | grep -E '^/nix/store/.*/bin/codegraph$'
