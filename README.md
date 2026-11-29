@@ -31,26 +31,33 @@ No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.
 
-The committed devenv configuration and lockfile supply the pinned moon and CodeGraph executables
-and are the single tool-version authority. Nix and the devenv CLI are
-prerequisites outside that lock boundary. Do not repeat pins in another version
-manager.
+The locked devenv supplies moon and Node (including npm). Nix and the devenv
+CLI are prerequisites. The private root npm manifest and lockfile pin
+CodeGraph for development only; applications still choose their own runtimes.
 
 ### CodeGraph
 
-Interactive `devenv shell` entry builds a symbol index in the checkout or
-worktree root on first use. Later entries sync changed files. Each worktree
-has its own Git-ignored `.codegraph/`; an indexing failure prints a warning
-without blocking shell entry. CodeGraph telemetry is disabled in this shell.
+From the root of the intended checkout or worktree, inside `devenv shell`,
+install the local CLI and check its version:
 
-Run `codegraph sync` from the root to update the index without leaving the
-shell, then use `codegraph query <symbol>` to search it. To skip automatic
-indexing, run `PERSONAL_OS_SKIP_CODEGRAPH=1 devenv shell`. Noninteractive
-commands (`devenv shell <command>`) also skip indexing.
+```sh
+npm ci
+./node_modules/.bin/codegraph --version
+```
 
-Run `bash tests/codegraph-shell.sh` for the local Check. It enters the real
-dev shell in a temporary Git checkout and queries a symbol before and after
-a source edit; it does not index your working tree.
+Neither shell entry nor installation indexes files or installs Git hooks.
+When you want an index, run `./node_modules/.bin/codegraph init` once in
+that checkout, interactively. Decline any optional hooks or integrations.
+The index stays in the Git-ignored `.codegraph/` directory. After edits,
+refresh it explicitly, then query a symbol by name:
+
+```sh
+./node_modules/.bin/codegraph sync
+./node_modules/.bin/codegraph query <symbol>
+```
+
+Replace `<symbol>` with the name to look up. No watcher or MCP server starts
+by default. CodeGraph telemetry is disabled in the dev shell.
 
 ## Add the first real project
 

@@ -13,9 +13,9 @@ configuration into moon or wrap every native command. Supply explicit missing
 cross-project build and test edges in moon when native configuration cannot
 expose them.
 
-Keep devenv as the single tool-version authority, without duplicate version
-managers or a mandatory root application language. Shared environment tools do
-not require shared application runtimes.
+Pin environment tools in devenv without duplicating their versions in another
+manager. The root npm lockfile pins CodeGraph, installed using devenv's npm.
+Shared development tools do not require shared application runtimes.
 
 Future acceptance, not fixture projects today:
 
