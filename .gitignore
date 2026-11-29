@@ -16,6 +16,9 @@
 /.devenv/
 /.codegraph/
 /.moon/cache/
+/fixtures/report-checks/.metrics/
+/fixtures/report-checks/target/
+/fixtures/report-checks/.coverage
 .DS_Store
 
 # Dependency installations and tool caches, not manifests or lockfiles.

@@ -38,6 +38,8 @@ safe to restore. Never cache live status. This scaffold adds no cache
 configuration; assess inputs and outputs before enabling caching for a future
 task.
 
+See [local advisory reports](advisory-checks.md) for optional fixture Checks.
+
 ## Safe Git boundary
 
 Track software, documentation, lockfiles, nonsecret configuration, and invented
