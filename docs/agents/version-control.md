@@ -37,8 +37,7 @@ work is ready. For example, a child branch `scaffold/mit-74` can use
 2. **Open a draft.** Push only your feature branch; never push directly to
    `main`, force-push, or bypass protections. Open a draft in GitHub (UI or
    `gh`) using the [PR template](../../.github/pull_request_template.md). Include
-   the Multica issue key, apply the `agent-review` label, and share the draft
-   URL with the owner immediately.
+   the Multica issue key and share the draft URL with the owner immediately.
 3. **Hand off for review.** GitHub is the source of truth for check results.
    Keep or return the PR to draft if checks are pending, failing, or absent.
    Mark it ready only when GitHub shows green checks for the current head and
