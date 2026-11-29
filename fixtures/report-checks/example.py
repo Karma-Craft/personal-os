@@ -2,7 +2,7 @@
 
 
 def risk(value):
-    if value < 0:
+    if -value > 0:
         return "negative"
     if value == 0:
         return "zero"
