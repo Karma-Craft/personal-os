@@ -29,4 +29,4 @@ work is ready. For example, a child branch `scaffold/mit-74` can use
 
 ## Pull requests
 
-Use the [pull request template](../../.github/pull_request_template.md). 
+Use the [pull request template](../../.github/pull_request_template.md). Include the Multica issue key in the draft PR, share its URL with the owner, and move the issue to In Review when the PR is ready.
