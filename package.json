@@ -1,0 +1,7 @@
+{
+  "name": "personal-os-tooling",
+  "private": true,
+  "devDependencies": {
+    "@colbymchenry/codegraph": "1.6.5"
+  }
+}

@@ -31,10 +31,32 @@ No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.
 
-The committed devenv configuration and lockfile supply the pinned moon executable
-and are the single tool-version authority. Nix and the devenv CLI are
-prerequisites outside that lock boundary. Do not repeat pins in another version
-manager.
+The locked devenv supplies moon and Node (including npm). Nix and the devenv
+CLI are prerequisites. The private root npm manifest and lockfile pin
+CodeGraph for development only; applications still choose their own runtimes.
+
+### CodeGraph
+
+The first interactive `devenv shell` in a checkout runs `setup-shell.sh`.
+It uses `npm install` if the pinned CLI is missing or out of date, then
+indexes the checkout if it has no `.codegraph/codegraph.db`. Setup installs
+no Git hooks or editor integrations. Later entries reuse the local binary
+and index; CI and noninteractive shells skip setup. After edits, refresh
+the index explicitly, then query a symbol by name:
+
+```sh
+./node_modules/.bin/codegraph sync
+./node_modules/.bin/codegraph query <symbol>
+```
+
+Replace `<symbol>` with the name to look up. No watcher or MCP server starts
+by default. CodeGraph telemetry is disabled in the dev shell.
+
+To use the index in OpenCode, start OpenCode at the checkout root after
+the interactive shell has completed setup. Open
+`/mcps`, select `codegraph`, and connect. The project configuration runs
+the pinned binary from this checkout; no global setup is needed. Use
+`/mcps` to disconnect when finished.
 
 ## Add the first real project
 
