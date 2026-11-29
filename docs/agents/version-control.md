@@ -29,4 +29,22 @@ work is ready. For example, a child branch `scaffold/mit-74` can use
 
 ## Pull requests
 
-Use the [pull request template](../../.github/pull_request_template.md). 
+1. **Verify locally.** In `devenv shell`, run applicable existing moon tasks or
+   [project Checks](../README.md#checks-operations-and-caching). Get separate,
+   independent reviews for spec compliance and repository standards. Before
+   each push, make sure local verification passes and both reviews clear the
+   exact commit you will push. If it changes, repeat verification and both reviews.
+2. **Open a draft.** Push only your feature branch; never push directly to
+   `main`, force-push, or bypass protections. Open a draft in GitHub (UI or
+   `gh`) using the [PR template](../../.github/pull_request_template.md). Include
+   the Multica issue key, apply the `agent-review` label, and share the draft
+   URL with the owner immediately.
+3. **Hand off for review.** GitHub is the source of truth for check results.
+   Keep or return the PR to draft if checks are pending, failing, or absent.
+   Mark it ready only when GitHub shows green checks for the current head and
+   no blockers remain. Link the PR on the [Multica issue](issue-tracker.md) and
+   move the issue to **In Review** once the PR is ready. Address review
+   feedback when requested. Only the owner merges.
+
+Use the existing tools; do not add a Python harness, hooks, webhooks, retry
+loops, or a separate store for workflow state.
