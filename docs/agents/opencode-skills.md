@@ -41,15 +41,33 @@ installer metadata.
 
 Discovery needs OpenCode only; publishing approved work needs the normal
 Multica access. Implementation uses the target project's own tools; review
-needs independent reviewer contexts via existing runtime routing. Update by
-comparing each selected upstream directory and `LICENSE` at a new pinned
-revision against these copies, reapplying local boundaries, and rerunning
-the Check below. Do not run a global installer or auto-update.
+needs independent reviewer contexts via existing runtime routing.
 
 [catalog]: https://github.com/mattpocock/skills/tree/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777/skills
 [pin]: https://github.com/mattpocock/skills/commit/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777
 [release]: https://github.com/mattpocock/skills/tree/v1.3.2
 [history]: https://github.com/mattpocock/skills/blob/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777/CHANGELOG.md
+
+## Refresh the upstream source for review
+
+From the repo root, run `devenv update matt-skills` to advance only the
+upstream source pin. Review `git diff -- devenv.lock`: only the `matt-skills`
+node should change. To inspect the locked source without refreshing it:
+
+```sh
+source_dir="$(devenv --profile matt-skills shell -- printenv MATT_SKILLS_SOURCE)"
+diff -ru .opencode/skills/tdd "$source_dir/skills/engineering/tdd"
+diff -u .opencode/skills/LICENSE "$source_dir/LICENSE"
+```
+
+Repeat the directory comparison for each selection in the table, including
+supporting files. Review upstream changes against the vendored provenance
+revision so existing local adaptations are not mistaken for new upstream work.
+The source pin is a review candidate, not the provenance of the vendored
+copies: refreshing it does not install or change any OpenCode skills. If
+adopting selected changes, preserve local workflow boundaries, record the
+actual vendored provenance, and rerun the Check below. Do not run a global
+installer.
 
 ## Clean-clone Check
 

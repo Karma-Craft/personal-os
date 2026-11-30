@@ -17,6 +17,22 @@
         "type": "github"
       }
     },
+    "matt-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795962716,
+        "narHash": "sha256-zSTPPKKHqIUP6wuTnUIVAudiBkyABNVHiwRk3flawY8=",
+        "owner": "mattpocock",
+        "repo": "skills",
+        "rev": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mattpocock",
+        "repo": "skills",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "inputs": {
         "nixpkgs-src": "nixpkgs-src"
@@ -56,6 +72,7 @@
     "root": {
       "inputs": {
         "devenv": "devenv",
+        "matt-skills": "matt-skills",
         "nixpkgs": "nixpkgs"
       }
     }

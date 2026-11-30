@@ -1,3 +1,6 @@
 inputs:
+  matt-skills:
+    url: github:mattpocock/skills
+    flake: false
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
