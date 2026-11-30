@@ -3,6 +3,7 @@
   packages = [
     pkgs.moon
     pkgs.nodejs
+    pkgs.rtk
   ];
 
   profiles.reports.module = ./scripts/reports.nix;

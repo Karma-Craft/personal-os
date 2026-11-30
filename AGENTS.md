@@ -2,6 +2,15 @@
 
 Before creating branches, commits, or pull requests, see [version-control.md](docs/agents/version-control.md).
 
+## Command output
+
+Prefer dedicated tools for exploration. Use the devenv shell's `rtk` for
+compact output from supported commands (for example, `rtk git status`). If a
+host hook already wraps the command, let it do so rather than adding `rtk`.
+For verbatim output, use `rtk bypass git status` in auto-hook environments;
+without a hook, run the original command directly (for example, `git status`).
+Run unsupported commands directly. Treat nonzero exit codes as failures.
+
 ## Agent skills
 
 ### Issue tracker
