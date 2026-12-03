@@ -1,6 +1,6 @@
 # Triage labels
 
-Use these exact Multica label names:
+Use these exact Linear label names:
 
 - `needs-triage`: A maintainer needs to evaluate the issue.
 - `needs-info`: Waiting for more information from the reporter.

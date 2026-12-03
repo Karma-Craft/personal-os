@@ -4,7 +4,7 @@ Keep prose lean; use GLOSSARY.md terms. Remove guidance and unused placeholders.
 <!-- PR title must use Conventional Commits format, e.g. docs(onboarding): clarify shell setup. -->
 ## Summary
 
-Multica: <!-- MIT-… and issue link -->
+Linear: <!-- MIT-… and issue link -->
 
 <!-- Smallest useful visual: diff-sketch, tree, diagram, or screenshot. -->
 

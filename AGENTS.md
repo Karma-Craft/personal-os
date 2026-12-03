@@ -14,7 +14,7 @@ Run unsupported commands directly. Treat nonzero exit codes as failures.
 ## Agent skills
 
 ### Issue tracker
-Track this repo’s issues in Multica. Before reading, creating, or updating a ticket, see [issue-tracker.md](docs/agents/issue-tracker.md).
+Track this repo’s issues in Linear. Before reading, creating, or updating a ticket, see [issue-tracker.md](docs/agents/issue-tracker.md).
 
 ### Triage labels
 Use the five default triage labels. For their meanings, see [triage-labels.md](docs/agents/triage-labels.md).

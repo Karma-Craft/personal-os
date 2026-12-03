@@ -6,6 +6,22 @@ permissions:
   contents: read
 
 jobs:
+  changed-paths:
+    name: PR changed-path limit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test changed-path check
+        run: python3 -m unittest scripts.test_pr_changed_paths
+      - name: Check changed paths
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_pr_changed_paths.py "$PR_BASE_SHA" "$PR_HEAD_SHA"
+
   discovery:
     name: Moon project discovery
     runs-on: ubuntu-24.04
