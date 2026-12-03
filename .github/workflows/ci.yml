@@ -21,6 +21,8 @@ jobs:
           installer-version: '2.36.0'
       - name: Install locked Cachix client
         run: sh scripts/install-ci-tool.sh cachix
+      - name: Set USER for Cachix
+        run: printf 'USER=%s\n' "$(id -un)" >> "$GITHUB_ENV"
       - uses: cachix/cachix-action@v16
         with:
           name: devenv
