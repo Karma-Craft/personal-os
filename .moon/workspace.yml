@@ -3,6 +3,7 @@ projects:
   - 'libs/**/moon.yml'
 
 vcs:
+  defaultBranch: main
   sync: false
   hooks:
     pre-commit:
