@@ -16,16 +16,28 @@ Coordinate in this primary session: $ARGUMENTS
    A missing, failed, or unavailable child makes the result INCOMPLETE.
 3. Obtain a fixed base and head as full commit SHAs and the complete
    `git diff --no-ext-diff --no-renames BASE HEAD`, including all changed files.
-   Check that the working tree used for context matches head for reviewed
-   paths, including staged and untracked content. If the work is not committed
+   Do not use working-tree files as review context. Obtain necessary repository
+   context, including applicable repository instructions, from the fixed head
+   with `git show HEAD:path` (using the full head SHA), and label each supplied
+   file with its path and revision. Obtain historical context from the fixed
+   base when needed, likewise labelled. If the work is not committed
    or cannot be represented completely by those SHAs, stop and ask the user
    for a suitable snapshot; do not commit it yourself. Record the exact SHAs
-   and diff. Do not call a truncated diff complete.
+   and diff. Do not call a truncated diff complete. Detect binary changes with
+   `git diff --numstat --no-ext-diff --no-renames BASE HEAD` and inspect all
+   entries marked `-`; a "Binary files differ" line is not reviewable content.
+   Supply both reviewers with revision-labelled, reviewable before/after content
+   or equivalent evidence sufficient to assess each binary change and its
+   criteria. If this is unavailable, mark the review INCOMPLETE.
 4. Launch fresh `change-standards-reviewer` and `change-spec-reviewer` children
    independently, each with the same complete fixed diff, both SHAs, the
-   actual spec, applicable instructions and context needed to review. Do not
-   give either the other's findings. Their permissions deny shell, edits,
-   execute, MCP and delegation, so they cannot obtain a Git diff themselves.
+    actual spec, revision-labelled instructions and context needed to review,
+    and binary evidence. Instruct them not to read repository files directly:
+    their working tree may differ from head. If they need more context, obtain
+    it from the appropriate fixed revision and provide it to both reviewers;
+    if it cannot be supplied completely, mark the review INCOMPLETE. Do not
+    give either the other's findings. Their permissions deny file access, shell,
+    edits, execute, MCP and delegation, so they cannot obtain a Git diff themselves.
    Wait for both reports. If either cannot access sufficient context, fails,
    is unavailable, or reports incomplete, mark the result INCOMPLETE.
 5. If fixes are requested or authorized, launch at most one fresh
@@ -42,8 +54,9 @@ Coordinate in this primary session: $ARGUMENTS
    Obsidian MCP. For other affected projects inspect their `moon.yml` and run
    applicable checks; report any not run and why. Never run an Operation as a
    Check. Record each command, exit status and relevant output.
-7. Recheck the base and head SHAs and the complete diff and confirm reviewed
-   paths still match head. If anything changed, stop INCOMPLETE and escalate
+ 7. Recheck the base and head SHAs, the complete diff, binary evidence, and
+    revision-labelled context supplied to the reviewers. If the target or
+    evidence changed or cannot be verified, stop INCOMPLETE and escalate
    rather than starting another review cycle. Report spec, SHAs, diff evidence,
    both child reports and findings, commands and results, gaps, and whether
    the review is complete. Missing or failed checks or reviews are INCOMPLETE;

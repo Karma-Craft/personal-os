@@ -72,7 +72,14 @@ The two reviewers are separate from each other and from the implementer and fix
 role. Each starts in a fresh context and independently examines the diff, not
 just another role's summary. If separate reviewers with fresh contexts are
 unavailable, stop and request human review; do not substitute self-review or
-claim both reviews passed.
+ claim both reviews passed.
+
+For a fixed-revision review, context must come from the applicable fixed
+revision, not an unrelated dirty working tree. Label context with its revision
+and path; if necessary context cannot be verified or supplied, report the review
+incomplete. A binary-diff marker alone is not reviewable: supply reviewable
+before/after content or equivalent evidence sufficient for both review axes,
+or report incomplete. A truncated diff is never complete.
 
 ### Bounded fix role
 
