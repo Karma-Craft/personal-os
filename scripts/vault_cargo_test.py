@@ -52,7 +52,11 @@ def main():
             ["cargo", "test", "--offline", "--locked", "--test", "path_validation"],
             check=True, stdout=subprocess.PIPE, text=True,
         )
-    except (OSError, subprocess.CalledProcessError, UnicodeError) as error:
+    except subprocess.CalledProcessError as error:
+        print(error.stdout or "", end="", flush=True)
+        print(f"Cargo test failed: {error}", file=sys.stderr)
+        return 1
+    except (OSError, UnicodeError) as error:
         print(f"Cargo test failed: {error}", file=sys.stderr)
         return 1
     print(result.stdout, end="")

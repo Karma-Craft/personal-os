@@ -73,9 +73,11 @@ class VaultCargoTest(unittest.TestCase):
                 self.assertNotEqual(main(), 0)
 
     def test_failure(self):
-        self.assertNotEqual(
-            self.run_project('#[test] fn broken() { panic!("broken"); }').returncode, 0
-        )
+        result = self.run_project('#[test] fn broken() { panic!("fixture assertion failed"); }')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fixture assertion failed", result.stdout)
+        self.assertIn("test result: FAILED", result.stdout)
+        self.assertIn("Cargo test failed", result.stderr)
 
     def test_missing_target(self):
         self.assertNotEqual(self.run_project("", target=False).returncode, 0)
