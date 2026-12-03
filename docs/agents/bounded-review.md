@@ -1,0 +1,80 @@
+# Bounded review roles and evidence
+
+This is a portable handoff contract, not a review runner or an acceptance claim.
+An existing harness may supply these roles; the contract does not require a
+particular tool or model. The owner chooses the change, review base, scope,
+available Checks, and any tighter permissions before work starts.
+
+## Roles
+
+Each role receives the change scope, repository guidance, review base, and
+applicable permissions. Role outputs use the evidence contract below. A role
+stops when its assignment is complete or a stop condition is reached.
+
+### Implementer
+
+- **Input:** task and available specification, including acceptance criteria.
+- **Permission:** edit within the assigned scope and run safe, relevant Checks.
+- **Output:** change summary, files changed, Checks and results, and open risks.
+- **Stop:** report missing requirements or a blocked Check rather than inventing
+  acceptance criteria or claiming verification.
+
+### Standards reviewer
+
+- **Input:** the diff against the fixed review base and applicable repository
+  standards.
+- **Permission:** inspect the change and run safe, relevant Checks; do not edit.
+- **Output:** actionable standards findings with locations and evidence, or
+  explicitly report none, plus unverified areas.
+- **Stop:** if the diff or applicable standards are unavailable, report the
+  limitation rather than a clean review.
+
+### Spec reviewer
+
+- **Input:** the same diff and the originating specification and acceptance
+  criteria.
+- **Permission:** inspect the change and run safe, relevant Checks; do not edit.
+- **Output:** actionable spec findings with locations and evidence, or explicitly
+  report none, plus unverified criteria.
+- **Stop:** if the specification or acceptance criteria are missing or
+  insufficient, report spec review as blocked; never infer a clean result.
+
+The two reviewers are separate from each other and from the implementer and fix
+role. Each independently examines the diff, not just another role's summary.
+If independent reviewers are unavailable, stop and request human review; do not
+substitute self-review or claim both reviews passed.
+
+### Bounded fix role
+
+- **Input:** review findings, supporting evidence, original scope, and fixed
+  review base.
+- **Permission:** make one focused fix pass for actionable findings within
+  scope and run relevant Checks. Do not expand the task.
+- **Output:** each finding addressed, disputed, or blocked, with changed files,
+  Checks, results, and remaining risks.
+- **Stop:** after that pass, or sooner if a finding needs a product decision,
+  broader scope, unsafe action, or unavailable information. Escalate to a
+  human instead of starting another fix/review cycle.
+
+Reviewers verify the fix against the same base when available; they report
+remaining findings without triggering recursive fix passes. A reviewer must not
+verify their own implementation or fixes. If independent verification cannot
+be arranged, hand the outstanding evidence to a human.
+
+## Evidence contract
+
+Each handoff records:
+
+- Task and scope; fixed review base and the revision or working-tree state
+  reviewed; specification and standards references, or what is missing.
+- Role and independence, including who implemented, reviewed each axis, and
+  fixed findings.
+- Findings with location, rationale, and disposition; distinguish no findings
+  from blocked or unperformed review.
+- Exact Checks attempted, their results, and Checks not run with reasons.
+- Changed files, unresolved questions, limitations, and risks for the owner.
+
+Checks have the meaning in the [glossary](../../GLOSSARY.md); Operations require
+explicit invocation and are not dependencies of Checks. This contract grants no
+permission to perform an Operation. It does not merge, approve, publish, or
+replace human judgment. The owner decides the next step from the evidence.
