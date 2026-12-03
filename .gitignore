@@ -16,6 +16,7 @@
 /.devenv/
 /.codegraph/
 /.moon/cache/
+/.moon/hooks/
 /fixtures/report-checks/.metrics/
 /fixtures/report-checks/target/
 /fixtures/report-checks/.coverage

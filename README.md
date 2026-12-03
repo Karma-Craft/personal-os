@@ -32,13 +32,13 @@ No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.
 
-The locked devenv supplies Git, Python, Moon, Node (including npm), and the Rust
-tools used by `vault-access`. Nix and the devenv
+The locked devenv supplies Moon, Node (including npm), and the Rust tools used
+by `vault-access`. Nix and the devenv
 CLI are prerequisites. The private root npm manifest and lockfile pin
 CodeGraph for development only; applications still choose their own runtimes.
 
-For staged and pre-push Checks, see the [optional Git
-hooks](docs/README.md#local-verification-hooks). No hooks are installed by default.
+See [optional Git hooks](docs/README.md#local-verification-hooks) for local
+Checks before commits and pushes. No hooks are installed by default.
 
 ### CodeGraph
 

@@ -1,3 +1,11 @@
 projects:
   - 'apps/**/moon.yml'
   - 'libs/**/moon.yml'
+
+vcs:
+  sync: false
+  hooks:
+    pre-commit:
+      - 'moon run :format --affected=local --status=staged --cache off'
+    pre-push:
+      - 'moon run :format :lint :test --cache off'
