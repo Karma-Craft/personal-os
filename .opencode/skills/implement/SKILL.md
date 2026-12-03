@@ -8,7 +8,7 @@ Implement the work described by the user in the spec or tickets.
 
 Read [version control](../../../docs/agents/version-control.md) before
 branching. If given a ticket reference, fetch it via the
-[Multica guide](../../../docs/agents/issue-tracker.md) and state its title. Ask
+[Linear tracker guide](../../../docs/agents/issue-tracker.md) and state its title. Ask
 if the reference is ambiguous. Work in an isolated branch or worktree based
 on the intended integration branch.
 
