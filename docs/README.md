@@ -50,6 +50,30 @@ task.
 
 See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
+## Local verification hooks
+
+For locally trusted code, explicitly install the optional hooks with
+`python3 scripts/install_hooks.py`. The installer refuses to overwrite existing
+hooks or its installed verifier; integrate existing hooks manually. It copies a
+trusted verifier into the Git hooks directory, so subsequent unstaged edits to
+`scripts/verify.py` cannot bypass it. To update it, review the new verifier,
+remove the three installed hook files, and reinstall. The pre-commit hook runs
+format Checks on the staged tree in a temporary checkout. The pre-push hook runs
+format, lint, and test Checks and the 30-path limit on each pushed branch's actual
+commit. Configure the intended PR base for each local branch, for example:
+
+```sh
+git config --local branch.my-branch.verificationBase refs/remotes/origin/main
+```
+
+Keep that ref current. Missing or ambiguous bases and shallow history fail closed;
+deletions need no base. Unnamed pushes must be performed from a named local branch.
+The temporary checkout is **not a sandbox**: project checks execute code with your
+user's permissions and environment. Use these hooks only for locally trusted code;
+verify untrusted PRs separately in an appropriately isolated environment. Git
+hooks can be bypassed and CI configuration is PR-controlled; neither provides
+independent enforcement against malicious changes.
+
 ## Safe Git boundary
 
 Track software, documentation, lockfiles, nonsecret configuration, and invented
