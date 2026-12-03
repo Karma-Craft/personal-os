@@ -19,11 +19,14 @@ repository root, after provisioning the devenv shell:
 devenv shell -- moon run vault-access:format vault-access:lint vault-access:test
 ```
 
-The test task runs `python3 ../../scripts/vault_cargo_test.py` from this
-directory. It runs `cargo test --offline --locked` for the full suite, rejecting
-ignored or filtered tests in every unit, integration, and documentation test
-group. Empty groups are allowed. It then runs
-`cargo test --offline --locked --test path_validation`, requiring a positive
-passed count with no ignored or filtered tests. Both runs fail closed if their
-test summaries cannot be parsed. This is not network isolation and does not
-guarantee that tests are meaningful.
+Before invoking Cargo, `vault-access:test` parses this package's `Cargo.toml`
+with Nix and rejects custom harnesses (`harness = false`) on any declared lib,
+bin, test, example, or bench target. It uses frozen Cargo commands (`--locked
+--offline`). The `path_validation` integration target must list at least one
+libtest test. Neither Cargo's default test selection (including unit and
+documentation tests) nor the explicit `path_validation` selection may list
+ignored tests. Other targets outside those selections are not inventoried.
+Cargo runs both selections unfiltered, so `path_validation` still runs with
+`test = false`. Both runs use Cargo's exit status and show native diagnostics.
+This Check is not network isolation and does not guarantee what a test actually
+exercises.
