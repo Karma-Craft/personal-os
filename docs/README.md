@@ -50,6 +50,47 @@ task.
 
 See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
+## Local verification hooks
+
+Hooks are optional. Before installing, record any existing hook path and scope:
+
+```sh
+git config --show-origin --show-scope --get-all core.hooksPath
+git rev-parse --git-path hooks
+```
+
+Moon sets `core.hooksPath` to the checkout's `.moon/hooks` directory. Do not
+install over custom or legacy file hooks without first migrating them. If you
+enabled the old Git config hooks, remove the `hook.personal-os-verify-commit`
+and `hook.personal-os-verify-push` sections from the config where you added them
+before opting in.
+
+From the repository root, enter the locked `devenv shell` and opt in explicitly:
+
+```sh
+moon sync vcs-hooks
+```
+
+Commit and push from that shell so Git can find the pinned Moon and project
+tools. Re-run the sync command when the hook definitions change.
+
+- **Pre-commit:** Moon uses staged paths to select affected `format` tasks.
+  Those tasks read the working tree, not the staged contents.
+- **Pre-push:** Moon runs `format`, `lint`, and `test` tasks in the current
+  checkout. It does not check the exact pushed commit or verify each ref in a
+  multi-ref push.
+- **CI:** The existing Rust matrix checks Vault Access, and the separate
+  changed-path Check applies the 30-path PR limit. The local hooks do not
+  enforce that limit.
+
+To opt out, run `moon sync vcs-hooks --clean` while Git still points at Moon's
+hooks. This removes the generated files and unsets the hook path Moon configured;
+it does not restore a setting Moon overwrote. Check the effective path again and
+restore the prior setting in its original scope if needed.
+
+These hooks are a convenience, not a sandbox or proof of what was committed
+or pushed. Run them only on code you trust; the tasks run with your permissions.
+
 ## Safe Git boundary
 
 Track software, documentation, lockfiles, nonsecret configuration, and invented

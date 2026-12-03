@@ -37,6 +37,9 @@ by `vault-access`. Nix and the devenv
 CLI are prerequisites. The private root npm manifest and lockfile pin
 CodeGraph for development only; applications still choose their own runtimes.
 
+See [optional Git hooks](docs/README.md#local-verification-hooks) for local
+Checks before commits and pushes. No hooks are installed by default.
+
 ### CodeGraph
 
 The first interactive `devenv shell` in a checkout runs `scripts/setup-shell.sh`.
