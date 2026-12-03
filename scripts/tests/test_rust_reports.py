@@ -1,0 +1,50 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('rust_reports', Path(__file__).resolve().parents[1] / 'rust-reports.py')
+reports = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reports)
+
+
+class ReportChecks(unittest.TestCase):
+    def test_coverage_requires_exact_source_and_hit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            (root / 'src/lib.rs').write_text('fn x() {}\n')
+            coverage = root / 'lcov.info'
+            for text in ['', 'SF:src/other.rs\nDA:1,1\nend_of_record\n',
+                         'SF:src/lib.rs\nDA:1,0\nend_of_record\n']:
+                coverage.write_text(text)
+                with self.assertRaises(ValueError):
+                    reports.validate_coverage(root, coverage)
+            coverage.write_text('SF:src/lib.rs\nDA:1,1\nend_of_record\n')
+            reports.validate_coverage(root, coverage)
+
+    def test_mutation_status_and_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'result.edn'
+            for status in (0, 3):
+                with self.assertRaises(ValueError):
+                    reports.check_mutation(status, output)
+                output.write_text('{}')
+                reports.check_mutation(status, output)
+                output.unlink()
+            output.write_text('{}')
+            with self.assertRaises(ValueError):
+                reports.check_mutation(2, output)
+
+    def test_rejects_symlink_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            (root / 'src/lib.rs').symlink_to('/dev/null')
+            with patch.object(reports, 'INPUTS', {'src/lib.rs': ''}):
+                with self.assertRaisesRegex(ValueError, 'symlink input'):
+                    reports.copy_inputs(root, root / 'copy')
+
+if __name__ == '__main__':
+    unittest.main()

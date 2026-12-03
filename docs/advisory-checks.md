@@ -83,11 +83,33 @@ a missing assertion or be equivalent to the original; sites on uncovered
 lines are not run and are not survivors. Review the changes, not just the score.
 When comparing runs, ignore Mutator's `:tested-at` timestamp.
 
-These reports have no failure thresholds. Before trying them on the first
-suitable real module, make a disposable isolated copy with no links to live
-data. Mutator workers symlink other project files, so an offline test command
-alone is not sufficient: inspect tests and their dependencies for local writes
-and ensure those writes are safe in the copy. Then use an offline test command
-before deciding whether thresholds make sense. The existing
-`scripts/setup-shell.sh` is not a supported source language; no real module is
-available yet.
+## Rust advisory Check
+
+```sh
+devenv --profile reports shell -- python3 scripts/rust-reports.py
+python3 -m unittest discover -s scripts/tests -p test_rust_reports.py
+```
+
+The Check copies only the reviewed `apps/vault-access` manifest, lockfile,
+source and tests into a new temporary directory. It does not copy Cargo config,
+credentials, a vault, previous reports, or build artifacts. The reviewed tests
+exercise lexical path validation and do not access a vault or service. Input
+digests deliberately stop the Check if any of those files change: review the
+new code, tests, dependencies, build behavior and local writes for safety before
+updating them. Mutator's worker overlays symlink files only within that copy.
+The subprocess environment uses an empty temporary home and Cargo home; tests
+use `--offline --locked`. Network isolation is not enforced by this script.
+Bootstrap may download Nix packages, but the Check does not install runtime
+dependencies. The locked Nix profile supplies cargo-llvm-cov and LLVM tools
+matching the pinned Rust compiler.
+
+Fresh LCOV is generated from the tests in the new copy and checked for hit
+lines belonging to `src/lib.rs` before Crapper or Mutator runs. Both use
+`--use-existing-coverage`. The script accepts Mutator exit 3 (survivors),
+but rejects other failures and missing reports. It prints the disposable
+directory, LCOV and `.metrics` paths; inspect them there and remove that
+directory when finished. Nothing is copied back to the source tree. Reports
+are advisory, with no score thresholds. A mutation marked killed may have
+failed to compile rather than being detected by a test assertion: Mutator
+classifies any nonzero test command as killed. Review individual mutations
+and test output rather than treating the score as proof of test quality.

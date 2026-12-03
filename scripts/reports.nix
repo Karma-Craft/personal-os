@@ -7,6 +7,8 @@ in
   packages = [
     pkgs.python3
     pkgs.python3Packages.coverage
+    pkgs.cargo-llvm-cov
+    pkgs.llvmPackages_23.llvm
     crapper
     (import ./reports/dryer.nix { inherit pkgs; })
     (import ./reports/mutator.nix { inherit pkgs crapper; })
