@@ -82,3 +82,30 @@ fn cli_rejects_traversal_without_reading_a_vault() {
         .unwrap()
         .contains("Traversal"));
 }
+
+#[test]
+fn cli_accepts_a_valid_path_without_claiming_containment() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_vault-access"))
+        .arg("notes/missing.md")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        output.stdout,
+        b"Path is lexically valid; filesystem containment is not checked.\n"
+    );
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn cli_requires_exactly_one_path() {
+    for args in [&[][..], &["notes/a.md", "notes/b.md"][..]] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_vault-access"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+        assert_eq!(output.stderr, b"Usage: vault-access <relative-path>\n");
+    }
+}

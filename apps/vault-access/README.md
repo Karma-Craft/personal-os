@@ -18,3 +18,9 @@ repository root, after provisioning the devenv shell:
 ```sh
 devenv shell -- moon run vault-access:format vault-access:lint vault-access:test
 ```
+
+`vault-access:test` runs `cargo test --frozen` (`--locked` and `--offline`).
+Cargo uses its default test selection and reports failures directly. The Check
+does not separately require a nonempty suite, reject ignored tests, validate
+target or harness metadata, or enforce per-suite execution. Frozen mode is not
+network isolation for test code.

@@ -9,4 +9,6 @@ tasks:
   lint:
     command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
   test:
-    command: 'cargo test --offline --locked'
+    command: 'cargo test --frozen'
+    options:
+      cache: false
