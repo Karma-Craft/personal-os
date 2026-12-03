@@ -24,6 +24,26 @@ class ReportChecks(unittest.TestCase):
             coverage.write_text('SF:src/lib.rs\nDA:1,1\nend_of_record\n')
             reports.validate_coverage(root, coverage)
 
+    def test_coverage_rejects_malformed_matching_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            (root / 'src/lib.rs').write_text('fn x() {}\n')
+            coverage = root / 'lcov.info'
+            for data in ('DA:1,1\n', 'DA:nope,1\nend_of_record\n',
+                         'DA:0,1\nend_of_record\n', 'DA:1,-1\nend_of_record\n',
+                         'DA:1,1\nDA:2,nope\nend_of_record\n',
+                         'DA:1,1,checksum,extra\nend_of_record\n'):
+                with self.subTest(data=data):
+                    coverage.write_text('SF:src/lib.rs\n' + data)
+                    with self.assertRaises(ValueError):
+                        reports.validate_coverage(root, coverage)
+            coverage.write_text('SF:src/lib.rs\nDA:1,1,checksum\nend_of_record\n')
+            reports.validate_coverage(root, coverage)
+            (root / 'src/lib.rs').unlink()
+            with self.assertRaises(ValueError):
+                reports.validate_coverage(root, coverage)
+
     def test_mutation_status_and_output(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'result.edn'

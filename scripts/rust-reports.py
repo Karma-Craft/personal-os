@@ -43,15 +43,32 @@ def copy_inputs(source, destination):
 def validate_coverage(root, coverage):
     if not coverage.is_file() or not coverage.stat().st_size:
         raise ValueError('missing coverage')
-    records = coverage.read_text().split('end_of_record')
     source = (root / 'src/lib.rs').resolve()
-    for record in records:
-        lines = record.splitlines()
-        for line in lines:
-            if line.startswith('SF:') and (root / line[3:]).resolve() == source:
-                if any(line.startswith('DA:') and int(line.split(',')[1]) > 0 for line in lines):
-                    return
-    raise ValueError('coverage does not contain hit lines for src/lib.rs')
+    if not source.is_file():
+        raise ValueError('missing source: src/lib.rs')
+    lines = []
+    hit = False
+    for line in coverage.read_text().splitlines():
+        if line != 'end_of_record':
+            lines.append(line)
+            continue
+        sources = [item[3:] for item in lines if item.startswith('SF:')]
+        if any((root / name).resolve() == source for name in sources):
+            if len(sources) != 1:
+                raise ValueError('malformed coverage record for src/lib.rs')
+            for item in lines:
+                if item.startswith('DA:'):
+                    fields = item[3:].split(',')
+                    if (len(fields) not in (2, 3) or
+                            any(not field.isascii() or not field.isdecimal() for field in fields[:2]) or
+                            int(fields[0]) <= 0 or (len(fields) == 3 and not fields[2])):
+                        raise ValueError('malformed coverage line for src/lib.rs')
+                    hit |= int(fields[1]) > 0
+        lines = []
+    if any(line.startswith('SF:') and (root / line[3:]).resolve() == source for line in lines):
+        raise ValueError('unterminated coverage record for src/lib.rs')
+    if not hit:
+        raise ValueError('coverage does not contain hit lines for src/lib.rs')
 
 
 def check_mutation(status, output):
