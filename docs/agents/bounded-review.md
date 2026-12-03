@@ -9,6 +9,7 @@ available Checks, and any tighter permissions before work starts.
 
 Each role receives the change scope, repository guidance, review base, and
 applicable permissions. Role outputs use the evidence contract below. A role
+performs its assignment directly; no role may recursively delegate. A role
 stops when its assignment is complete or a stop condition is reached.
 
 ### Implementer
@@ -40,9 +41,10 @@ stops when its assignment is complete or a stop condition is reached.
   insufficient, report spec review as blocked; never infer a clean result.
 
 The two reviewers are separate from each other and from the implementer and fix
-role. Each independently examines the diff, not just another role's summary.
-If independent reviewers are unavailable, stop and request human review; do not
-substitute self-review or claim both reviews passed.
+role. Each starts in a fresh context and independently examines the diff, not
+just another role's summary. If separate reviewers with fresh contexts are
+unavailable, stop and request human review; do not substitute self-review or
+claim both reviews passed.
 
 ### Bounded fix role
 
