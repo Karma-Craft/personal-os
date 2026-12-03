@@ -1,12 +1,12 @@
 ---
 name: to-tickets
-description: Slice a plan or spec into independently verifiable Multica tickets with explicit blockers.
+description: Slice a plan or spec into independently verifiable Linear tickets with explicit blockers.
 disable-model-invocation: true
 ---
 
 # To Tickets
 
-1. Read the [Multica guide](../../../docs/agents/issue-tracker.md),
+1. Read the [issue tracker guide](../../../docs/agents/issue-tracker.md),
    [triage labels](../../../docs/agents/triage-labels.md), and
    [domain guide](../../../docs/agents/domain.md). For a referenced issue, read
    its body and relevant comments before drafting.
@@ -17,6 +17,7 @@ disable-model-invocation: true
    batches, then contract after all callers have migrated.
 3. Ask the owner to approve the slice boundaries and blocking edges. Show
    which tickets can start immediately; iterate until approved.
-4. Publish only approved tickets to Personal OS using the tracker guide for
-   duplicate checks, parent linkage, blocker order, and labels. Keep the
+4. Publish only approved tickets to the appropriate Linear project in the MIT
+   team using the tracker guide for project selection, duplicate checks, native
+   parent linkage, blocking relationships, dependency order, and labels. Keep the
    parent unchanged. Report the created IDs and unblocked frontier.

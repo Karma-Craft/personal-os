@@ -10,7 +10,7 @@ Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
 
-Review is read-only. Read the [Multica guide](../../../docs/agents/issue-tracker.md)
+Review is read-only. Read the [issue tracker guide](../../../docs/agents/issue-tracker.md)
 for the ticket source. Use the runtime's existing reviewer routing; this
 skill does not select agents or models. The implementer is not an independent reviewer.
 
@@ -28,7 +28,7 @@ Before going further, confirm the fixed point resolves (`git rev-parse <fixed-po
 
 Look for the originating spec, in this order:
 
-1. Multica issue references in the commit messages (for example, `MIT-92`),
+1. Linear issue references in the commit messages (for example, `MIT-92`),
    fetched via the tracker guide.
 2. A path the user passed as an argument.
 3. A spec file under `docs/`, `specs/`, or `.scratch/` matching the branch name or feature.

@@ -7,7 +7,7 @@ description: Draft the Personal OS pull request body with evidence and merge ris
 
 1. Read the [PR template](../../../.github/pull_request_template.md) and
    [version-control guide](../../../docs/agents/version-control.md). Draft
-   against the proposed commit, with the Multica issue linked.
+   against the proposed commit, with the Linear issue linked.
 2. **Summary:** Use the smallest view that makes the change legible: a
    diff sketch for a local edit, tree for ownership, diagram for flow, or
    screenshot for visible behavior. Use the project's glossary terms.
