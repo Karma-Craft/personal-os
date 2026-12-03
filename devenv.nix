@@ -4,6 +4,10 @@
     pkgs.moon
     pkgs.nodejs
     pkgs.rtk
+    pkgs.rustc
+    pkgs.cargo
+    pkgs.rustfmt
+    pkgs.clippy
   ];
 
   profiles = {
