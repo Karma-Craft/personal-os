@@ -18,7 +18,7 @@ pub fn validate_path(path: &str) -> Result<(), PathError> {
     if path.len() > 1024 {
         return Err(PathError::TooLong);
     }
-    if path.is_empty() || path.starts_with('/') || path.contains(['\0', '\\', ':']) {
+    if path.is_empty() || path.starts_with('/') || path.contains('\0') {
         return Err(PathError::Invalid);
     }
     let mut count = 0;

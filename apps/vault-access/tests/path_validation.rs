@@ -7,6 +7,13 @@ fn validates_lexical_paths_without_checking_existence() {
 }
 
 #[test]
+fn accepts_colon_and_backslash_in_components() {
+    for path in ["meeting: notes.md", "notes\\backup.md"] {
+        assert_eq!(validate_path(path), Ok(()), "{path:?}");
+    }
+}
+
+#[test]
 fn rejects_traversal_hidden_and_invalid_components() {
     for path in ["..", "notes/../file", "../file"] {
         assert_eq!(validate_path(path), Err(PathError::Traversal), "{path:?}");
