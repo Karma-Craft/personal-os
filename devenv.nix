@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 {
   packages = [
     pkgs.moon
@@ -6,7 +6,10 @@
     pkgs.rtk
   ];
 
-  profiles.reports.module = ./scripts/reports.nix;
+  profiles = {
+    reports.module = ./scripts/reports.nix;
+    matt-skills.module.env.MATT_SKILLS_SOURCE = toString inputs.matt-skills;
+  };
 
   env.CODEGRAPH_DIR = ".codegraph";
   env.CODEGRAPH_TELEMETRY = "0";

@@ -5,6 +5,9 @@ rules](../apps/README.md), and the [library interface and reuse
 rules](../libs/README.md). Keep architecture and workflow documentation here;
 documentation is not a discoverable moon project.
 
+See [OpenCode skills](agents/opencode-skills.md) for the optional workflow, vendor
+provenance, and clean-clone Check.
+
 ## Ownership and dependency edges
 
 Native manifests remain authoritative for project dependencies and commands.
