@@ -5,6 +5,43 @@ An existing harness may supply these roles; the contract does not require a
 particular tool or model. The owner chooses the change, review base, scope,
 available Checks, and any tighter permissions before work starts.
 
+## Self-verification
+
+Use this at the implementation and TDD seam, before independent review:
+
+1. **Work:** confirm the requested outcome and acceptance criteria against the
+   issue or specification. Identify the affected domain terms and boundaries;
+   ask the owner about missing requirements rather than inventing them.
+2. **Right:** for behavior changes, write a focused behavior test and observe it
+   fail for the intended reason before implementing, then pass after the change.
+   Exercise relevant domain invariants and boundary cases with disposable data.
+   Diagnose the underlying cause and fix it within scope; escalate if the cause
+   requires a broader change. If a red/green cycle is impractical, explain why
+   and record the alternative evidence.
+3. **Practice:** run the narrowest relevant safe Checks and inspect the diff.
+   When useful and supported for the changed code, inspect individual Crapper,
+   Dryer, or Mutator findings using [local advisory reports](../advisory-checks.md).
+   Judge each finding against the source and tests, not a score: reports are
+   advisory and have no pass thresholds. Follow the documented isolation and
+   safety constraints; a Check and its dependencies must never perform an
+    Operation.
+4. **Documentation impact:** assess each category against the actual change:
+   domain terms and boundaries in `GLOSSARY.md`; durable decisions in the
+   relevant `docs/adr/` decision, using
+   [ADR criteria](../../.opencode/skills/domain-modeling/ADR-FORMAT.md);
+   and workflows or Checks in their relevant documentation. Update what is
+   warranted within scope, or record a specific reason no change is needed for
+   each category. Escalate unresolved product decisions and out-of-scope
+   documentation rather than inventing decisions. A code change does not
+   automatically require a documentation edit.
+5. **Evidence:** record actions and reasons, exact commands and results, relevant
+   test failures and passes, findings and dispositions, exclusions, and Checks
+   not run with reasons. Report uncertainty and remaining risks to the owner.
+
+Self-verification supports the roles below; it does not replace independent
+review. Issue tracking remains in Linear, and branch and PR actions follow
+[version control](version-control.md). Push and merge require explicit direction.
+
 ## Roles
 
 Each role receives the change scope, repository guidance, review base, and
@@ -17,6 +54,7 @@ stops when its assignment is complete or a stop condition is reached.
 - **Input:** task and available specification, including acceptance criteria.
 - **Permission:** edit within the assigned scope and run safe, relevant Checks.
 - **Output:** change summary, files changed, Checks and results, and open risks.
+- **Documentation:** perform and report the three-category assessment above.
 - **Stop:** report missing requirements or a blocked Check rather than inventing
   acceptance criteria or claiming verification.
 
@@ -27,6 +65,8 @@ stops when its assignment is complete or a stop condition is reached.
 - **Permission:** inspect the change and run safe, relevant Checks; do not edit.
 - **Output:** actionable standards findings with locations and evidence, or
   explicitly report none, plus unverified areas.
+- **Documentation:** independently assess the actual diff and supplied context
+  for missing or incorrect documentation under applicable standards.
 - **Stop:** if the diff or applicable standards are unavailable, report the
   limitation rather than a clean review.
 
@@ -37,6 +77,8 @@ stops when its assignment is complete or a stop condition is reached.
 - **Permission:** inspect the change and run safe, relevant Checks; do not edit.
 - **Output:** actionable spec findings with locations and evidence, or explicitly
   report none, plus unverified criteria.
+- **Documentation:** independently assess the actual diff and spec for missing
+  or incorrect documentation, including whether documented behavior fits.
 - **Stop:** if the specification or acceptance criteria are missing or
   insufficient, report spec review as blocked; never infer a clean result.
 
@@ -44,7 +86,14 @@ The two reviewers are separate from each other and from the implementer and fix
 role. Each starts in a fresh context and independently examines the diff, not
 just another role's summary. If separate reviewers with fresh contexts are
 unavailable, stop and request human review; do not substitute self-review or
-claim both reviews passed.
+ claim both reviews passed.
+
+For a fixed-revision review, context must come from the applicable fixed
+revision, not an unrelated dirty working tree. Label context with its revision
+and path; if necessary context cannot be verified or supplied, report the review
+incomplete. A binary-diff marker alone is not reviewable: supply reviewable
+before/after content or equivalent evidence sufficient for both review axes,
+or report incomplete. A truncated diff is never complete.
 
 ### Bounded fix role
 
@@ -54,6 +103,7 @@ claim both reviews passed.
   scope and run relevant Checks. Do not expand the task.
 - **Output:** each finding addressed, disputed, or blocked, with changed files,
   Checks, results, and remaining risks.
+- **Documentation:** reassess and report the three categories for the fix.
 - **Stop:** after that pass, or sooner if a finding needs a product decision,
   broader scope, unsafe action, or unavailable information. Escalate to a
   human instead of starting another fix/review cycle.
@@ -75,6 +125,9 @@ Each handoff records:
   from blocked or unperformed review.
 - Exact Checks attempted, their results, and Checks not run with reasons.
 - Changed files, unresolved questions, limitations, and risks for the owner.
+- Documentation impact for domain terms, durable decisions, and workflows or
+  Checks: changed paths or a reasoned no-change assessment for each; include
+  reviewer findings and unresolved decisions. Carry this evidence into the PR.
 
 Checks have the meaning in the [glossary](../../GLOSSARY.md); Operations require
 explicit invocation and are not dependencies of Checks. This contract grants no
