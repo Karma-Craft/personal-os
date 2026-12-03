@@ -13,7 +13,7 @@ INPUTS = {
     'Cargo.lock': '92ebf71b4df79e11cfdd9c2225bcfbe7cc53eb336587491c9a265f18e75de86e',
     'src/lib.rs': '569ddd3b03689b9fb14988833b62ae88fc3b5fff2702372c691d8d8fed911efc',
     'src/main.rs': 'f80f55f01b1ddbd51e8c4de49620ab1b344c95aa466bdfbe01c8d0d1c532652b',
-    'tests/path_validation.rs': '504ff4ac3f5dd2d321a91fb868752c96d0f4f27b6a94830242477fa4303e6f08',
+    'tests/path_validation.rs': '8008ef4a81b938a6b54a87f36cea59b3308e039ae4430162af0689e179a54002',
 }
 
 
