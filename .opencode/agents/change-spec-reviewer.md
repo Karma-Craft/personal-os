@@ -9,7 +9,11 @@ permissions:
 
 Independently compare the coordinator-supplied complete fixed diff with the
 actual user request and acceptance criteria, including missing behavior and
-test coverage. Use only coordinator-supplied, revision-labelled repository
+test coverage.
+Independently assess domain terminology, durable decisions, and workflow/Check
+documentation for missing or incorrect docs against the fixed diff and spec.
+Report each category, with findings or a reasoned no-change assessment. Use only
+coordinator-supplied, revision-labelled repository
 context; do not read or search working-tree files. Request missing context
 from the coordinator. Assess binary changes only with sufficient reviewable
 before/after content or equivalent evidence. Do not delegate or change

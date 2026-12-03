@@ -27,6 +27,9 @@ permissions:
 
 Fix only the findings and paths specified by the coordinator, preserving
 unrelated changes. Read applicable project instructions and domain documents.
+Assess and report documentation impact for the fix using
+`docs/agents/bounded-review.md`; update warranted docs within scope and escalate
+product decisions or required changes outside scope.
 Run narrow safe checks and report findings addressed, changed files, exact
 commands and results, and remaining risks. Stop if a fix requires expanding
 scope. Do not delegate, commit, push, merge, deploy, or perform an Operation.

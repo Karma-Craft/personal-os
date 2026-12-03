@@ -12,14 +12,18 @@ Coordinate in this primary session: $ARGUMENTS
    untracked files.
 2. If implementation is requested, launch a fresh `change-implementer`
    subagent with the complete bounded task, spec, allowed paths, and applicable
-   safe checks. Wait for its report. Never pass a prior child session ID.
-   A missing, failed, or unavailable child makes the result INCOMPLETE.
+   safe checks and require the documentation impact assessment in
+   `docs/agents/bounded-review.md`. Wait for its report. Never pass a prior child session ID.
+   A missing, failed, or unavailable child or missing category assessment makes
+   the result INCOMPLETE. Escalate unresolved product decisions to the owner.
 3. Obtain a fixed base and head as full commit SHAs and the complete
    `git diff --no-ext-diff --no-renames BASE HEAD`, including all changed files.
    Do not use working-tree files as review context. Obtain necessary repository
    context, including applicable repository instructions, from the fixed head
    with `git show HEAD:path` (using the full head SHA), and label each supplied
-   file with its path and revision. Obtain historical context from the fixed
+   file with its path and revision. Supply `GLOSSARY.md`, applicable ADRs
+   and ADR criteria, and relevant workflow/Check docs; establish and report
+   absence at the fixed revision where applicable. Obtain historical context from the fixed
    base when needed, likewise labelled. If the work is not committed
    or cannot be represented completely by those SHAs, stop and ask the user
    for a suitable snapshot; do not commit it yourself. Record the exact SHAs
@@ -38,11 +42,16 @@ Coordinate in this primary session: $ARGUMENTS
     if it cannot be supplied completely, mark the review INCOMPLETE. Do not
     give either the other's findings. Their permissions deny file access, shell,
     edits, execute, MCP and delegation, so they cannot obtain a Git diff themselves.
-   Wait for both reports. If either cannot access sufficient context, fails,
-   is unavailable, or reports incomplete, mark the result INCOMPLETE.
+    Require each reviewer to independently assess all three documentation impact
+    categories against the actual diff and its review axis, identifying missing
+    or incorrect docs or giving a reasoned no-change assessment per category.
+    Wait for both reports. If either cannot access sufficient context, fails,
+   is unavailable, omits a category assessment, or reports incomplete, mark the result INCOMPLETE.
 5. If fixes are requested or authorized, launch at most one fresh
-   `change-fixer` with only the selected findings, exact scope and checks; wait
+   `change-fixer` with only the selected findings, exact scope and checks, and
+   require its documentation impact assessment; wait
    for its report. Never reuse a child session. A fix changes the review target:
+   a missing category assessment makes the result INCOMPLETE.
    obtain a new committed head against the same base, then repeat steps 3–4
    exactly once with fresh reviewers. If a new snapshot cannot be obtained, stop
    INCOMPLETE. After that re-review, stop and escalate any remaining findings
@@ -73,7 +82,10 @@ Coordinate in this primary session: $ARGUMENTS
     evidence changed or cannot be verified, stop INCOMPLETE and escalate
     rather than starting another review cycle. Report the spec, base, initial
     head and latest reviewed head (even if they are the same), diff evidence,
-   both child reports and findings, commands and results, gaps, and whether
+   both child reports and findings, documentation impact for each category
+   (changed paths or reasoned no-change, reviewer assessments and unresolved
+   decisions), commands and results, gaps, and whether
    the review is complete. Missing or failed checks or reviews are INCOMPLETE;
    human review is required in all cases. Deterministic CI remains independent:
-   these agents do not gate or replace it. Do not push or merge.
+   these agents do not gate or replace it. Carry documentation impact evidence
+   into any PR draft. Do not push or merge.

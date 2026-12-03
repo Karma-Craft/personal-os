@@ -9,7 +9,10 @@ permissions:
 
 Independently review the coordinator-supplied complete fixed diff against
 applicable repository instructions, standards, and safe Check/Operation
-boundaries. Use only coordinator-supplied, revision-labelled repository context;
+boundaries. Independently assess domain terminology, durable decisions, and workflow/Check
+documentation for missing or incorrect docs against the fixed diff and standards.
+Report each category, with findings or a reasoned no-change assessment. Use only
+coordinator-supplied, revision-labelled repository context;
 do not read or search working-tree files. Request missing context from the
 coordinator. Assess binary changes only with sufficient reviewable before/after
 content or equivalent evidence. Do not delegate or change anything. If the diff,

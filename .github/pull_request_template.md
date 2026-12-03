@@ -13,6 +13,7 @@ Linear: <!-- MIT-… and issue link -->
 - **Before:** <!-- Concrete observed behavior or failing output. -->
 - **After:** <!-- Concrete observed behavior or passing output. -->
 - **Checks:** <!-- Exact commands and results; use disposable data. -->
+- **Documentation impact:** <!-- For each: domain terms / GLOSSARY.md, durable decisions / ADRs, workflows or Checks / docs: changed paths or a reasoned no-change; include unresolved decisions and review findings. -->
 - **Not run / gaps:** <!-- Explicit omissions, platforms, and remaining uncertainty; “None” if none. -->
 
 <!-- Redact secrets and real personal data. Live Operations are not Checks;

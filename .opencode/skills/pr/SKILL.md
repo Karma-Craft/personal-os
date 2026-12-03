@@ -13,7 +13,9 @@ description: Draft the Personal OS pull request body with evidence and merge ris
    screenshot for visible behavior. Use the project's glossary terms.
 3. **Evidence:** Show before and after with observed results where available.
    Give exact Check commands and results, and report gaps rather than
-   filling them with expectations. Redact secrets and real personal data.
+   filling them with expectations. Carry the documentation impact assessment
+   and review findings into the template; if unavailable, report the gap.
+   Redact secrets and real personal data.
 4. **Merge danger:** Say whether this is a one-way or two-way door, what
    could be affected, and how to roll back or recover.
 

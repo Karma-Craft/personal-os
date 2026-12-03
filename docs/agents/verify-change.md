@@ -16,6 +16,14 @@ committed snapshot; it does not commit. It permits at most one authorized
 bounded fix pass and one independent re-review, then escalates remaining
 findings to the owner.
 
+The implementer assesses documentation impact for domain terms, durable
+decisions, and workflows or Checks, updating warranted docs or explaining no
+change per category. Independent reviewers assess those categories against the
+fixed diff and spec or standards using revision-labelled documentation context.
+Missing context or assessments make the review INCOMPLETE. The report carries
+the assessment and findings into PR evidence; documentation edits are not
+required for every change.
+
 For changes affecting `apps/vault-access`, the coordinator runs the Moon
 `vault-access:format`, `vault-access:lint`, and `vault-access:test` Checks.
 For other affected projects, it inspects their `moon.yml` and selects applicable
