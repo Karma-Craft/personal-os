@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Shared verification entry point."""
 
+import json
+import os
 import subprocess
 import sys
-import os
 import tempfile
 
 
@@ -25,9 +26,20 @@ def snapshot_check(commit, full=False, base=None):
                 [sys.executable, "scripts/check_pr_changed_paths.py", base, commit],
                 cwd=directory, check=True, env=env, stdin=subprocess.DEVNULL,
             )
-        targets = [":format", ":lint", ":test"] if full else [":format"]
+        moon = ["devenv", "shell", "--", "moon"]
+        graph = subprocess.check_output(
+            [*moon, "query", "projects", "--cache", "off"],
+            cwd=directory, env=env, stdin=subprocess.DEVNULL, text=True,
+        )
+        projects = json.loads(graph)["projects"]
+        if not projects:
+            raise ValueError("Moon discovered no projects to verify")
+        tasks = ("format", "lint", "test") if full else ("format",)
+        # Workspace-wide :task selectors silently omit projects missing that task.
+        # Explicit targets let Moon reject omissions and still own task execution.
+        targets = [f"{project['id']}:{task}" for project in projects for task in tasks]
         return subprocess.run(
-            ["devenv", "shell", "--", "moon", "run", *targets, "--cache", "off"],
+            [*moon, "run", *targets, "--cache", "off"],
             cwd=directory, env=env, stdin=subprocess.DEVNULL,
         ).returncode
 
@@ -77,7 +89,7 @@ def main():
     if len(sys.argv) == 2 and sys.argv[1] == "pre-commit":
         try:
             return staged_check()
-        except (OSError, subprocess.CalledProcessError) as error:
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(f"Staged verification failed: {error}", file=sys.stderr)
             return 2
     if len(sys.argv) >= 2 and sys.argv[1] == "pre-push":

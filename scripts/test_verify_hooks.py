@@ -11,6 +11,18 @@ INSTALLER = ROOT / "scripts/install_hooks.py"
 VERIFY = ROOT / "scripts/verify.py"
 
 
+def write_fake_devenv(path, run_command):
+    path.write_text(
+        '#!/bin/sh\n'
+        'if [ "$4" = query ]; then\n'
+        '  echo \'{"projects":[{"id":"fixture"}]}\'\n'
+        '  exit 0\n'
+        'fi\n'
+        + run_command + '\n'
+    )
+    path.chmod(0o755)
+
+
 class InstallHooksTest(unittest.TestCase):
     def test_existing_hook_is_preserved_and_nothing_is_installed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -40,8 +52,7 @@ class InstallHooksTest(unittest.TestCase):
             binary = Path(directory) / "bin"
             binary.mkdir()
             fake = binary / "devenv"
-            fake.write_text("#!/bin/sh\nexit 0\n")
-            fake.chmod(0o755)
+            write_fake_devenv(fake, "exit 0")
             env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}")
             result = subprocess.run([str(repo / ".git/hooks/pre-commit")], cwd=repo,
                                     env=env, capture_output=True, text=True)
@@ -93,8 +104,7 @@ class InstallHooksTest(unittest.TestCase):
             binary = Path(directory) / "bin"
             binary.mkdir()
             fake = binary / "devenv"
-            fake.write_text('#!/bin/sh\ncat example > "$RESULT"\n')
-            fake.chmod(0o755)
+            write_fake_devenv(fake, 'cat example > "$RESULT"')
             result_path = Path(directory) / "result"
             env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
             result = subprocess.run(
@@ -131,8 +141,7 @@ class InstallHooksTest(unittest.TestCase):
             binary = Path(directory) / "bin"
             binary.mkdir()
             fake = binary / "devenv"
-            fake.write_text('#!/bin/sh\ncat example > "$RESULT"\n')
-            fake.chmod(0o755)
+            write_fake_devenv(fake, 'cat example > "$RESULT"')
             result_path = Path(directory) / "result"
             env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
             result = subprocess.run(
@@ -174,8 +183,7 @@ class InstallHooksTest(unittest.TestCase):
             binary = Path(directory) / "bin"
             binary.mkdir()
             fake = binary / "devenv"
-            fake.write_text('#!/bin/sh\ncat >/dev/null\ncat example >> "$RESULT"\necho >> "$RESULT"\n')
-            fake.chmod(0o755)
+            write_fake_devenv(fake, 'cat >/dev/null\ncat example >> "$RESULT"\necho >> "$RESULT"')
             result_path = Path(directory) / "result"
             env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
             prefix = f"refs/heads/first {first} refs/heads/"
@@ -188,6 +196,80 @@ class InstallHooksTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result_path.read_text().splitlines(), ["first", "second"])
+
+    def test_each_project_needs_every_task_required_by_the_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            repo.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+            git("init", "-q", "-b", "fixtures")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            (repo / ".moon").mkdir()
+            (repo / ".moon/workspace.yml").write_text("projects: ['apps/*/moon.yml']\n")
+            (repo / "scripts").mkdir()
+            shutil.copy(ROOT / "scripts/check_pr_changed_paths.py", repo / "scripts")
+            for project in ("complete", "partial"):
+                source = repo / "apps" / project
+                source.mkdir(parents=True)
+                (source / project).touch()
+            tasks = ("format", "lint", "test")
+
+            def configure(project, names):
+                (repo / f"apps/{project}/moon.yml").write_text(
+                    "tasks:\n" + "".join(
+                        f"  {task}:\n    command: 'test -f {project}'\n" for task in names
+                    )
+                )
+                git("add", ".")
+
+            configure("complete", tasks)
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+
+            # Keep the real Moon scheduler; only bypass provisioning for this synthetic repo.
+            binary = root / "bin"
+            binary.mkdir()
+            fake = binary / "devenv"
+            fake.write_text('#!/bin/sh\nshift 2\nexec "$@"\n')
+            fake.chmod(0o755)
+            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}")
+
+            for missing in tasks:
+                with self.subTest(missing=missing):
+                    configure("partial", [task for task in tasks if task != missing])
+                    staged = subprocess.run(
+                        ["python3", str(VERIFY), "pre-commit"], cwd=repo, env=env,
+                        capture_output=True, text=True,
+                    )
+                    if missing == "format":
+                        self.assertNotEqual(staged.returncode, 0, staged.stdout)
+                        self.assertIn("Unknown task format for project partial", staged.stderr)
+                    else:
+                        self.assertEqual(staged.returncode, 0, staged.stderr)
+                    git("commit", "-qm", f"missing {missing}")
+                    head = git("rev-parse", "HEAD")
+                    result = subprocess.run(
+                        ["python3", str(VERIFY), "ci", base, head], cwd=repo, env=env,
+                        capture_output=True, text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertIn(f"Unknown task {missing} for project partial", result.stderr)
+
+            configure("partial", tasks)
+            git("commit", "-qm", "complete")
+            result = subprocess.run(
+                ["python3", str(VERIFY), "ci", base, git("rev-parse", "HEAD")],
+                cwd=repo, env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for project in ("complete", "partial"):
+                for task in tasks:
+                    self.assertIn(f"{project}:{task}", result.stdout)
 
 
 if __name__ == "__main__":

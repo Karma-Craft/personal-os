@@ -60,7 +60,9 @@ trusted verifier into the Git hooks directory, so subsequent unstaged edits to
 remove the three installed hook files, and reinstall. The pre-commit hook runs
 format Checks on the staged tree in a temporary checkout. The pre-push hook runs
 format, lint, and test Checks and the 30-path limit on each pushed branch's actual
-commit. Configure the intended PR base for each local branch, for example:
+commit. Shared verification, including CI, requires every Moon project in the
+snapshot to define the tasks required by that check. Moon still runs each
+project's own tasks. Configure the intended PR base for each local branch:
 
 ```sh
 git config --local branch.my-branch.verificationBase refs/remotes/origin/main
