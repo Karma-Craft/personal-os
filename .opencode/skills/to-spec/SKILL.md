@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 
-Read the [Multica guide](../../../docs/agents/issue-tracker.md),
+Read the [issue tracker guide](../../../docs/agents/issue-tracker.md),
 [triage labels](../../../docs/agents/triage-labels.md), and
 [domain guide](../../../docs/agents/domain.md).
 
@@ -19,7 +19,8 @@ Read the [Multica guide](../../../docs/agents/issue-tracker.md),
 Check with the user that these seams match their expectations.
 
 3. Write the spec using the template below. Show the draft and publish it to
-   Personal OS in Multica only with the owner's approval. Apply the
+   the appropriate Linear project in the MIT team only with the owner's approval,
+   following the tracker guide's project selection and duplicate checks. Apply the
    `ready-for-agent` label once the owner confirms the spec is ready.
 
 <spec-template>

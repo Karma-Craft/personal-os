@@ -29,18 +29,18 @@ installer metadata.
 | `grill-with-docs` | `skills/engineering` | Read the domain guide; loads `grilling` and `domain-modeling`. |
 | `grilling` | `skills/productivity` | Upstream interview rounds; optional read-only exploration via the runtime. |
 | `domain-modeling` | `skills/engineering` | Single context; includes `GLOSSARY-FORMAT.md` and `ADR-FORMAT.md`. |
-| `to-spec` | `skills/engineering` | Multica, domain, and label guides; approval before publication. |
-| `to-tickets` | `skills/engineering` | Multica-only workflow; repo guide owns parent, blockers, and labels. |
+| `to-spec` | `skills/engineering` | Issue tracker, domain, and label guides; approval before publication. |
+| `to-tickets` | `skills/engineering` | Linear workflow; repo guide owns project selection, parent, blockers, and labels. |
 | `implement` | `skills/engineering` | Loads `tdd`; repo Check and version-control guides; independent `code-review` handoff. |
 | `tdd` | `skills/engineering` | Includes `tests.md` and `mocking.md`; uses local Check boundary and loads `codebase-design` for unsettled interfaces. |
 | `codebase-design` | `skills/engineering` | Includes `DEEPENING.md` and `DESIGN-IT-TWICE.md`; respects local project ownership and moon orchestration. |
 | `diagnosing-bugs` | `skills/engineering` | Disposable fixture loop; manual fallback replaces the upstream shell template. |
-| `code-review` | `skills/engineering` | Multica spec lookup, independent reviewers, read-only by default. |
+| `code-review` | `skills/engineering` | Linear spec lookup, independent reviewers, read-only by default. |
 | `pr` | `skills/engineering` | Adapts upstream guidance to the existing PR template; includes `CREDITS.md`. |
 | `retro` | `skills/engineering` | Evidence and owner approval; no `writing-for-agents` runtime dependency. |
 
 Discovery needs OpenCode only; publishing approved work needs the normal
-Multica access. Implementation uses the target project's own tools; review
+Linear access. Implementation uses the target project's own tools; review
 needs independent reviewer contexts via existing runtime routing.
 
 [catalog]: https://github.com/mattpocock/skills/tree/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777/skills

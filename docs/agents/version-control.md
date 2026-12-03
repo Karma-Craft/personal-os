@@ -29,4 +29,14 @@ work is ready. For example, a child branch `scaffold/mit-74` can use
 
 ## Pull requests
 
-Use the [pull request template](../../.github/pull_request_template.md). Include the Multica issue key in the draft PR, share its URL with the owner, and move the issue to In Review when the PR is ready.
+Use the [pull request template](../../.github/pull_request_template.md). Include the Linear issue key in the draft PR, share its URL with the owner, and move the issue to In Review when the PR is ready.
+
+Each pull request must change at most 30 unique paths across the entire repository.
+Additions, modifications, and deletions each count; rename detection is disabled,
+so a rename counts both its old and new paths. The CI
+check compares the PR head with its merge base against the PR base, using
+complete history. Split larger changes into focused pull requests.
+
+CI reports this limit, but the workflow and check script are controlled by the
+pull request and can be changed by it. The check is not tamper-resistant, and
+required merge protection cannot be assumed.

@@ -2,6 +2,10 @@
 
 Before creating branches, commits, or pull requests, see [version-control.md](docs/agents/version-control.md).
 
+## CI
+
+Before editing workflows or updating action pins, see [ci.md](docs/agents/ci.md).
+
 ## Command output
 
 Prefer dedicated tools for exploration. Use the devenv shell's `rtk` for
@@ -14,7 +18,7 @@ Run unsupported commands directly. Treat nonzero exit codes as failures.
 ## Agent skills
 
 ### Issue tracker
-Track this repo’s issues in Multica. Before reading, creating, or updating a ticket, see [issue-tracker.md](docs/agents/issue-tracker.md).
+Track this repo’s issues in Linear. Before reading, creating, or updating a ticket, see [issue-tracker.md](docs/agents/issue-tracker.md).
 
 ### Triage labels
 Use the five default triage labels. For their meanings, see [triage-labels.md](docs/agents/triage-labels.md).
