@@ -1,5 +1,30 @@
 use vault_access::{validate_path, PathError};
 
+#[cfg(unix)]
+#[test]
+fn cli_rejects_non_utf8_without_echoing_arguments() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::process::Command;
+
+    let invalid = OsStr::from_bytes(b"private-\xff");
+    for (args, diagnostic) in [
+        (vec![invalid], "Invalid path: expected UTF-8.\n"),
+        (
+            vec![OsStr::new("notes.md"), invalid],
+            "Usage: vault-access <relative-path>\n",
+        ),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_vault-access"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        assert_eq!(output.stderr, diagnostic.as_bytes());
+    }
+}
+
 #[test]
 fn validates_lexical_paths_without_checking_existence() {
     assert_eq!(validate_path("notes/example.md"), Ok(()));
