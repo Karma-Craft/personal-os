@@ -143,6 +143,52 @@ class InstallHooksTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result_path.read_text(), "pushed")
 
+    def test_multi_ref_push_checks_all_commits_when_check_reads_stdin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory) / "repo"
+            repo.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+            git("init", "-q", "-b", "first")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            (repo / "scripts").mkdir()
+            shutil.copy(ROOT / "scripts/check_pr_changed_paths.py", repo / "scripts")
+            (repo / "example").write_text("base")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            git("branch", "base")
+            (repo / "example").write_text("first")
+            git("commit", "-qam", "first")
+            first = git("rev-parse", "HEAD")
+            git("checkout", "-qb", "second")
+            (repo / "example").write_text("second")
+            git("commit", "-qam", "second")
+            second = git("rev-parse", "HEAD")
+            for branch in ("first", "second"):
+                git("config", f"branch.{branch}.verificationBase", "refs/heads/base")
+            subprocess.run(["python3", str(INSTALLER)], cwd=repo, check=True)
+
+            binary = Path(directory) / "bin"
+            binary.mkdir()
+            fake = binary / "devenv"
+            fake.write_text('#!/bin/sh\ncat >/dev/null\ncat example >> "$RESULT"\necho >> "$RESULT"\n')
+            fake.chmod(0o755)
+            result_path = Path(directory) / "result"
+            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
+            prefix = f"refs/heads/first {first} refs/heads/"
+            suffix = f" {'0' * 40}\n"
+            first_line = prefix + "x" * (8192 - len(prefix) - len(suffix)) + suffix
+            result = subprocess.run(
+                [str(repo / ".git/hooks/pre-push"), "origin", "unused"], cwd=repo,
+                input=first_line + f"refs/heads/second {second} refs/heads/second {'0' * 40}\n",
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result_path.read_text().splitlines(), ["first", "second"])
+
 
 if __name__ == "__main__":
     unittest.main()

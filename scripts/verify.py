@@ -14,21 +14,21 @@ def snapshot_check(commit, full=False, base=None):
     with tempfile.TemporaryDirectory(prefix="project-verification-") as directory:
         subprocess.run(
             ["git", "clone", "--quiet", "--shared", "--no-checkout", ".", directory],
-            check=True, env=env,
+            check=True, env=env, stdin=subprocess.DEVNULL,
         )
         subprocess.run(
             ["git", "-c", "core.hooksPath=/dev/null", "checkout", "--quiet", "--detach", commit],
-            cwd=directory, check=True, env=env,
+            cwd=directory, check=True, env=env, stdin=subprocess.DEVNULL,
         )
         if full:
             subprocess.run(
                 [sys.executable, "scripts/check_pr_changed_paths.py", base, commit],
-                cwd=directory, check=True, env=env,
+                cwd=directory, check=True, env=env, stdin=subprocess.DEVNULL,
             )
         targets = [":format", ":lint", ":test"] if full else [":format"]
         return subprocess.run(
             ["devenv", "shell", "--", "moon", "run", *targets, "--cache", "off"],
-            cwd=directory, env=env,
+            cwd=directory, env=env, stdin=subprocess.DEVNULL,
         ).returncode
 
 
@@ -81,7 +81,8 @@ def main():
             print(f"Staged verification failed: {error}", file=sys.stderr)
             return 2
     if len(sys.argv) >= 2 and sys.argv[1] == "pre-push":
-        for line in sys.stdin:
+        refs = []
+        for line in sys.stdin.readlines():
             fields = line.split()
             if len(fields) != 4:
                 print("Invalid pre-push input", file=sys.stderr)
@@ -117,6 +118,12 @@ def main():
                 return 2
             try:
                 base, head = resolve_push(bases[0], local_sha)
+                refs.append((base, head))
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                print(f"Push verification failed: {error}", file=sys.stderr)
+                return 2
+        for base, head in refs:
+            try:
                 result = snapshot_check(head, full=True, base=base)
                 if result:
                     return result
