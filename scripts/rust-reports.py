@@ -62,6 +62,7 @@ def validate_coverage(root, coverage):
             if found:
                 raise ValueError('duplicate coverage record for src/lib.rs')
             found = True
+            seen_lines = set()
             for item in lines:
                 if item.startswith('DA:'):
                     fields = item[3:].split(',')
@@ -70,6 +71,10 @@ def validate_coverage(root, coverage):
                             not 0 < int(fields[0]) <= source_lines or
                             (len(fields) == 3 and not fields[2])):
                         raise ValueError('malformed coverage line for src/lib.rs')
+                    line_number = int(fields[0])
+                    if line_number in seen_lines:
+                        raise ValueError('duplicate coverage line for src/lib.rs')
+                    seen_lines.add(line_number)
                     hit |= int(fields[1]) > 0
         lines = []
     if any(line.startswith('SF:') and (root / line[3:]).resolve() == source for line in lines):

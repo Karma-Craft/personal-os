@@ -60,6 +60,26 @@ class ReportChecks(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         reports.validate_coverage(root, coverage)
 
+    def test_coverage_rejects_duplicate_lines_in_matching_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            (root / 'src/lib.rs').write_text('fn x() {}\n')
+            coverage = root / 'lcov.info'
+            for first, second in ((1, 0), (0, 1), (1, 1)):
+                with self.subTest(first=first, second=second):
+                    coverage.write_text(
+                        f'SF:src/lib.rs\nDA:1,{first}\nDA:01,{second}\nend_of_record\n'
+                    )
+                    with self.assertRaisesRegex(ValueError, 'duplicate coverage line'):
+                        reports.validate_coverage(root, coverage)
+            (root / 'src/lib.rs').write_text('one\ntwo\n')
+            coverage.write_text(
+                'SF:src/other.rs\nDA:1,1\nDA:1,0\nend_of_record\n'
+                'SF:src/lib.rs\nDA:1,1\nDA:2,0\nend_of_record\n'
+            )
+            reports.validate_coverage(root, coverage)
+
     def test_coverage_line_numbers_must_exist_in_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
