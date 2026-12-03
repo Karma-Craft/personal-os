@@ -57,3 +57,32 @@ jobs:
         run: sh scripts/install-ci-tool.sh devenv
       - name: List projects in the devenv shell
         run: devenv shell -- moon projects
+
+  vault-access:
+    name: Vault Access Rust checks
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32.1.0
+      - name: Install locked Cachix client
+        run: sh scripts/install-ci-tool.sh cachix
+      - uses: cachix/cachix-action@v17
+        with:
+          name: devenv
+          skipPush: true
+          cachixBin: ${{ runner.temp }}/personal-os-ci/bin/cachix
+      - name: Install locked devenv
+        run: sh scripts/install-ci-tool.sh devenv
+      - name: Run Rust checks
+        env:
+          MOON_BASE: ${{ github.event.pull_request.base.sha }}
+          MOON_HEAD: ${{ github.event.pull_request.head.sha }}
+          MOON_CACHE: 'off'
+        run: devenv shell -- moon run vault-access:format vault-access:lint vault-access:test

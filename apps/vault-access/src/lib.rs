@@ -1,0 +1,41 @@
+//! Lexical validation only. This is not a filesystem containment boundary.
+//! Symlinks, hard links, and races require a separate safe access design.
+
+/// The reason a slash-separated vault-relative path was rejected.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PathError {
+    Invalid,
+    Traversal,
+    Hidden,
+    TooLong,
+    TooManySegments,
+}
+
+/// Validate a UTF-8 vault-relative path without accessing the filesystem.
+///
+/// Success does not authorize a vault read or guarantee containment.
+pub fn validate_path(path: &str) -> Result<(), PathError> {
+    if path.len() > 1024 {
+        return Err(PathError::TooLong);
+    }
+    if path.is_empty() || path.starts_with('/') || path.contains('\0') {
+        return Err(PathError::Invalid);
+    }
+    let mut count = 0;
+    for component in path.split('/') {
+        count += 1;
+        if count > 64 {
+            return Err(PathError::TooManySegments);
+        }
+        if component.is_empty() || component == "." {
+            return Err(PathError::Invalid);
+        }
+        if component == ".." {
+            return Err(PathError::Traversal);
+        }
+        if component.starts_with('.') {
+            return Err(PathError::Hidden);
+        }
+    }
+    Ok(())
+}

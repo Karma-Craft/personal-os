@@ -1,0 +1,12 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+project:
+  name: vault-access
+
+tasks:
+  format:
+    command: 'cargo fmt --all -- --check'
+  lint:
+    command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
+  test:
+    command: 'cargo test --offline --locked'

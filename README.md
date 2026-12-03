@@ -1,7 +1,8 @@
 # Personal OS
 
 Personal applications and reusable libraries for one owner, grouped by purpose,
-not language. This scaffold intentionally contains **zero projects**.
+not language. The first project, [`vault-access`](apps/vault-access/README.md),
+checks vault path syntax without opening a vault.
 
 ## Start here
 
@@ -26,12 +27,13 @@ Inside the shell, check project discovery:
 moon projects
 ```
 
-Success means the commands exit successfully and moon lists no projects.
+Success means the commands exit successfully and Moon lists `vault-access`.
 No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.
 
-The locked devenv supplies moon and Node (including npm). Nix and the devenv
+The locked devenv supplies Moon, Node (including npm), and the Rust tools used
+by `vault-access`. Nix and the devenv
 CLI are prerequisites. The private root npm manifest and lockfile pin
 CodeGraph for development only; applications still choose their own runtimes.
 
@@ -58,7 +60,7 @@ the interactive shell has completed setup. Open
 the pinned binary from this checkout; no global setup is needed. Use
 `/mcps` to disconnect when finished.
 
-## Add the first real project
+## Add a project
 
 1. Choose a home using the [application](apps/README.md) and
    [library](libs/README.md) placement rules.
