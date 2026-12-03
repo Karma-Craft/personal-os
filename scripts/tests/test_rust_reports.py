@@ -44,6 +44,39 @@ class ReportChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reports.validate_coverage(root, coverage)
 
+    def test_coverage_rejects_duplicate_matching_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            source = root / 'src/lib.rs'
+            source.write_text('fn x() {}\n')
+            coverage = root / 'lcov.info'
+            for counts in ((1, 0), (0, 1)):
+                with self.subTest(counts=counts):
+                    coverage.write_text(
+                        f'SF:src/lib.rs\nDA:1,{counts[0]}\nend_of_record\n'
+                        f'SF:{source}\nDA:1,{counts[1]}\nend_of_record\n'
+                    )
+                    with self.assertRaises(ValueError):
+                        reports.validate_coverage(root, coverage)
+
+    def test_coverage_line_numbers_must_exist_in_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            source = root / 'src/lib.rs'
+            coverage = root / 'lcov.info'
+            for contents, last_line in ((b'', 0), (b'one\n', 1), (b'one', 1),
+                                        (b'one\n\n', 2), (b'one\r\ntwo', 2)):
+                with self.subTest(contents=contents):
+                    source.write_bytes(contents)
+                    if last_line:
+                        coverage.write_text(f'SF:src/lib.rs\nDA:{last_line},1\nend_of_record\n')
+                        reports.validate_coverage(root, coverage)
+                    coverage.write_text(f'SF:src/lib.rs\nDA:{last_line + 1},1\nend_of_record\n')
+                    with self.assertRaises(ValueError):
+                        reports.validate_coverage(root, coverage)
+
     def test_mutation_status_and_output(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'result.edn'

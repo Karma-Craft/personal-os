@@ -46,8 +46,11 @@ def validate_coverage(root, coverage):
     source = (root / 'src/lib.rs').resolve()
     if not source.is_file():
         raise ValueError('missing source: src/lib.rs')
+    source_data = source.read_bytes()
+    source_lines = source_data.count(b'\n') + bool(source_data and not source_data.endswith(b'\n'))
     lines = []
     hit = False
+    found = False
     for line in coverage.read_text().splitlines():
         if line != 'end_of_record':
             lines.append(line)
@@ -56,12 +59,16 @@ def validate_coverage(root, coverage):
         if any((root / name).resolve() == source for name in sources):
             if len(sources) != 1:
                 raise ValueError('malformed coverage record for src/lib.rs')
+            if found:
+                raise ValueError('duplicate coverage record for src/lib.rs')
+            found = True
             for item in lines:
                 if item.startswith('DA:'):
                     fields = item[3:].split(',')
                     if (len(fields) not in (2, 3) or
                             any(not field.isascii() or not field.isdecimal() for field in fields[:2]) or
-                            int(fields[0]) <= 0 or (len(fields) == 3 and not fields[2])):
+                            not 0 < int(fields[0]) <= source_lines or
+                            (len(fields) == 3 and not fields[2])):
                         raise ValueError('malformed coverage line for src/lib.rs')
                     hit |= int(fields[1]) > 0
         lines = []
