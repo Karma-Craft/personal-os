@@ -10,6 +10,7 @@ provenance, and clean-clone Check.
 
 For implementation self-verification and independent change review, see the
 [bounded review roles and evidence contract](agents/bounded-review.md).
+For the local OpenCode command, see [change verification](agents/verify-change.md).
 
 ## Ownership and dependency edges
 

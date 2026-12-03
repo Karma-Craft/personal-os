@@ -1,0 +1,32 @@
+# Local change verification
+
+From the repository root in an OpenCode primary session, invoke:
+
+```text
+/verify-change Review the change from BASE_SHA to HEAD_SHA against SPEC; allowed paths: PATHS
+```
+
+Replace the placeholders with full commit SHAs, the actual request and
+acceptance criteria (or a reference the coordinator can read), and the allowed
+paths. For implementation, state the requested bounded task too. The command
+runs in the current session and delegates to fresh role-specific children.
+It requires a complete fixed diff and matching working-tree context. If work or
+a fix is uncommitted, the coordinator pauses for the owner to supply a suitable
+committed snapshot; it does not commit. It permits at most one authorized
+bounded fix pass and one independent re-review, then escalates remaining
+findings to the owner.
+
+For changes affecting `apps/vault-access`, the coordinator runs the Moon
+`vault-access:format`, `vault-access:lint`, and `vault-access:test` Checks.
+For other affected projects, it inspects their `moon.yml` and selects applicable
+safe Checks. Vault-access is a lexical slice, not a complete Obsidian MCP.
+Checks must not perform an Operation, including through dependencies.
+
+This local workflow is advisory, not a CI gate or replacement for deterministic
+CI and human review. Missing specifications, incomplete diffs, unavailable or
+blocked children, failed or unrun Checks, and changed review snapshots are
+reported as INCOMPLETE rather than a clean result. The reviewers cannot run
+shell commands or obtain a diff themselves; the coordinator supplies it.
+Implementer and fixer shell access has host authority, so their assigned scope
+is an instruction, not a hard sandbox. See the
+[role and evidence contract](bounded-review.md).
