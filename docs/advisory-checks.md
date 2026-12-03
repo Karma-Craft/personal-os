@@ -86,8 +86,8 @@ When comparing runs, ignore Mutator's `:tested-at` timestamp.
 ## Rust advisory Check
 
 ```sh
-devenv --profile reports shell -- python3 scripts/rust-reports.py
-python3 -m unittest discover -s scripts/tests -p test_rust_reports.py
+devenv --profile reports shell -- bash scripts/rust-reports.sh
+devenv --profile reports shell -- python3 -m unittest discover -s scripts/tests -p test_rust_reports.py
 ```
 
 The Check copies only the reviewed `apps/vault-access` manifest, lockfile,
@@ -97,21 +97,24 @@ exercise lexical path validation and do not access a vault or service. Input
 digests deliberately stop the Check if any of those files change: review the
 new code, tests, dependencies, build behavior and local writes for safety before
 updating them. Mutator's worker overlays symlink files only within that copy.
-The subprocess environment uses an empty temporary home and Cargo home. The
-script refuses to run if Cargo could inherit `.cargo/config` or
-`.cargo/config.toml` from the temporary project directory or an ancestor.
-Tests use `--offline --locked`. Network isolation is not enforced by this script.
-Bootstrap may download Nix packages, but the Check does not install runtime
-dependencies. The locked Nix profile supplies cargo-llvm-cov and LLVM tools
-matching the pinned Rust compiler.
+The tools start with an empty temporary home and Cargo home, and no inherited
+environment except the trusted profile's `PATH`. The script checks the physical
+temporary project directory and each ancestor for `.cargo/config` and
+`.cargo/config.toml` before running Cargo. Run on a trusted host and do not
+concurrently change the inputs or temporary ancestors. This is not a sandbox:
+it does not enforce filesystem or network isolation. Bootstrap may download
+Nix packages, but the Check does not install runtime dependencies. The locked
+Nix profile supplies cargo-llvm-cov and LLVM tools matching the Rust compiler.
 
-Fresh LCOV is generated from the tests in the new copy and checked for hit
-lines belonging to `src/lib.rs` before Crapper or Mutator runs. Both use
-`--use-existing-coverage`. The script accepts Mutator exit 3 (survivors),
-but rejects other failures and missing reports. It prints the disposable
-directory, LCOV and `.metrics` paths; inspect them there and remove that
-directory when finished. Nothing is copied back to the source tree. Reports
-are advisory, with no score thresholds. A mutation marked killed may have
-failed to compile rather than being detected by a test assertion: Mutator
+Native `cargo llvm-cov --offline --locked` runs the tests in the new copy.
+The script keeps the `src/lib.rs` LCOV record, checks it has valid line data
+and at least one hit, then passes it to Crapper and Mutator through
+`--use-existing-coverage`. Mutator uses `cargo test --offline --locked`.
+Exit 3 (survivors) is advisory; exit 2 (baseline or worker failure) fails the
+Check, as do other tool failures or missing reports. On success the script
+prints the disposable directory, LCOV and `.metrics` paths. Inspect them there
+and remove the directory when finished. Nothing is copied back to the source
+tree. Reports are advisory, with no score thresholds. A mutation marked killed
+may have failed to compile rather than being detected by a test assertion: Mutator
 classifies any nonzero test command as killed. Review individual mutations
 and test output rather than treating the score as proof of test quality.

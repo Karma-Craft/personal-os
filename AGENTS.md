@@ -2,6 +2,10 @@
 
 Before creating branches, commits, or pull requests, see [version-control.md](docs/agents/version-control.md).
 
+## CI
+
+Before editing workflows or updating action pins, see [ci.md](docs/agents/ci.md).
+
 ## Command output
 
 Prefer dedicated tools for exploration. Use the devenv shell's `rtk` for
