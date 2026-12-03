@@ -12,6 +12,9 @@ For implementation self-verification and independent change review, see the
 [bounded review roles and evidence contract](agents/bounded-review.md).
 For the local OpenCode command, see [change verification](agents/verify-change.md).
 
+For the planned vault server, see the [Obsidian MCP implementation
+specification](designs/obsidian-vault-mcp.md).
+
 ## Ownership and dependency edges
 
 Native manifests remain authoritative for project dependencies and commands.
