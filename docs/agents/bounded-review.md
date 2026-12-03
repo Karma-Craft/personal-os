@@ -5,6 +5,34 @@ An existing harness may supply these roles; the contract does not require a
 particular tool or model. The owner chooses the change, review base, scope,
 available Checks, and any tighter permissions before work starts.
 
+## Self-verification
+
+Use this at the implementation and TDD seam, before independent review:
+
+1. **Work:** confirm the requested outcome and acceptance criteria against the
+   issue or specification. Identify the affected domain terms and boundaries;
+   ask the owner about missing requirements rather than inventing them.
+2. **Right:** for behavior changes, write a focused behavior test and observe it
+   fail for the intended reason before implementing, then pass after the change.
+   Exercise relevant domain invariants and boundary cases with disposable data.
+   Diagnose the underlying cause and fix it within scope; escalate if the cause
+   requires a broader change. If a red/green cycle is impractical, explain why
+   and record the alternative evidence.
+3. **Practice:** run the narrowest relevant safe Checks and inspect the diff.
+   When useful and supported for the changed code, inspect individual Crapper,
+   Dryer, or Mutator findings using [local advisory reports](../advisory-checks.md).
+   Judge each finding against the source and tests, not a score: reports are
+   advisory and have no pass thresholds. Follow the documented isolation and
+   safety constraints; a Check and its dependencies must never perform an
+   Operation.
+4. **Evidence:** record actions and reasons, exact commands and results, relevant
+   test failures and passes, findings and dispositions, exclusions, and Checks
+   not run with reasons. Report uncertainty and remaining risks to the owner.
+
+Self-verification supports the roles below; it does not replace independent
+review. Issue tracking remains in Linear, and branch and PR actions follow
+[version control](version-control.md). Push and merge require explicit direction.
+
 ## Roles
 
 Each role receives the change scope, repository guidance, review base, and
