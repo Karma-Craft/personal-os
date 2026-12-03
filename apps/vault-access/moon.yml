@@ -9,6 +9,6 @@ tasks:
   lint:
     command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
   test:
-    command: 'python3 ../../scripts/vault_cargo_test.py'
+    command: 'sh check-cargo-tests.sh'
     options:
       cache: false

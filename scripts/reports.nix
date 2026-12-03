@@ -7,6 +7,7 @@ in
   packages = [
     pkgs.python3
     pkgs.python3Packages.coverage
+    pkgs.coreutils
     pkgs.cargo-llvm-cov
     pkgs.llvmPackages_23.llvm
     crapper

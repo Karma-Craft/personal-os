@@ -8,39 +8,53 @@ permissions:
 jobs:
   changed-paths:
     name: PR changed-path limit
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      # ubuntu-slim is a container without systemd.
+      - uses: NixOS/nix-installer-action@v1.1.0
+        with:
+          init: 'no'
+          installer-version: '2.36.0'
+      - name: Install locked Cachix client
+        run: sh scripts/install-ci-tool.sh cachix
+      - uses: cachix/cachix-action@v16
+        with:
+          name: devenv
+          skipPush: true
+          cachixBin: ${{ runner.temp }}/personal-os-ci/bin/cachix
+      - name: Install locked devenv
+        run: sh scripts/install-ci-tool.sh devenv
       - name: Test changed-path check
-        run: |
-          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
-            python3 -m unittest scripts.test_pr_changed_paths
+        run: devenv --profile ci shell -- python3 -m unittest scripts.test_pr_changed_paths
       - name: Check changed paths
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
-            python3 scripts/check_pr_changed_paths.py "$PR_BASE_SHA" "$PR_HEAD_SHA"
+        run: devenv --profile ci shell -- python3 scripts/check_pr_changed_paths.py "$PR_BASE_SHA" "$PR_HEAD_SHA"
 
   discovery:
     name: Moon project discovery
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@v32.1.0
+      - name: Install locked Cachix client
+        run: sh scripts/install-ci-tool.sh cachix
+      - uses: cachix/cachix-action@v16
+        with:
+          name: devenv
+          skipPush: true
+          cachixBin: ${{ runner.temp }}/personal-os-ci/bin/cachix
+      - name: Install locked devenv
+        run: sh scripts/install-ci-tool.sh devenv
       - name: List projects in the devenv shell
-        run: |
-          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- moon projects
+        run: devenv shell -- moon projects
 
   vault-access:
     name: Vault Access Rust checks
@@ -50,19 +64,25 @@ jobs:
         os: [ubuntu-24.04, macos-14]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - name: Test Rust check wrapper
-        run: |
-          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
-            python3 -m unittest scripts.test_vault_cargo_test
-      - name: Provision locked devenv and run Rust checks
+      - uses: cachix/install-nix-action@v32.1.0
+      - name: Install locked Cachix client
+        run: sh scripts/install-ci-tool.sh cachix
+      - uses: cachix/cachix-action@v16
+        with:
+          name: devenv
+          skipPush: true
+          cachixBin: ${{ runner.temp }}/personal-os-ci/bin/cachix
+      - name: Install locked devenv
+        run: sh scripts/install-ci-tool.sh devenv
+      - name: Test the Rust suite guard
+        run: devenv shell -- sh apps/vault-access/tests/check-cargo-tests.sh
+      - name: Run Rust checks
         env:
+          MOON_BASE: ${{ github.event.pull_request.base.sha }}
+          MOON_HEAD: ${{ github.event.pull_request.head.sha }}
           MOON_CACHE: 'off'
-        run: |
-          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
-          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
-            moon run vault-access:format vault-access:lint vault-access:test
+        run: devenv shell -- moon run vault-access:format vault-access:lint vault-access:test

@@ -1,5 +1,5 @@
 ---
-description: Implements one explicitly bounded change for verify-change
+description: Implements one bounded /verify-change task
 mode: subagent
 permissions:
   - action: "*"
@@ -22,15 +22,15 @@ permissions:
     effect: allow
   - action: shell
     resource: "*"
-    effect: allow
+    effect: ask
 ---
 
-Implement only the task and paths in the coordinator's prompt. Read applicable
-project instructions and domain documents first. Preserve unrelated changes.
-Assess documentation impact and report each category as specified in
-`docs/agents/bounded-review.md`; update warranted docs within scope and escalate
-product decisions or required changes outside scope.
-Run the narrowest relevant safe checks and report changed files, exact commands
-and results, and remaining risks. Stop and report if the scope or spec is
-unclear. Do not delegate, commit, push, merge, deploy, or perform an Operation.
-Shell has host authority; the prompt's scope is not a sandbox.
+Read applicable project guidance and `docs/agents/bounded-review.md`. Implement
+only the supplied spec and allowed paths; preserve unrelated work. Follow the
+contract's self-verification steps, including the three documentation categories.
+Use shell only for approved, relevant safe Checks. Do not commit or perform
+Operations.
+
+Report changed paths, documentation impact, exact Check commands and results,
+and risks. Stop and report unclear requirements, blocked Checks, or required
+out-of-scope changes to the coordinator.
