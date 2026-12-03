@@ -52,6 +52,10 @@ def validate_coverage(root, coverage):
     hit = False
     found = False
     for line in coverage.read_text().splitlines():
+        # Crapper strips lines before parsing; reject whitespace rather than
+        # allowing it to interpret fields that this validator would ignore.
+        if line != line.strip():
+            raise ValueError('whitespace around coverage field')
         if line != 'end_of_record':
             lines.append(line)
             continue

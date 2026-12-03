@@ -80,6 +80,21 @@ class ReportChecks(unittest.TestCase):
             )
             reports.validate_coverage(root, coverage)
 
+    def test_coverage_rejects_whitespace_around_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            (root / 'src/lib.rs').write_text('fn x() {}\n')
+            coverage = root / 'lcov.info'
+            for field in (' DA:1,0', 'DA:1,0 ', '\tDA:1,0',
+                          ' SF:src/lib.rs', 'end_of_record '):
+                with self.subTest(field=field):
+                    coverage.write_text(
+                        f'SF:src/lib.rs\nDA:1,1\n{field}\nend_of_record\n'
+                    )
+                    with self.assertRaises(ValueError):
+                        reports.validate_coverage(root, coverage)
+
     def test_coverage_line_numbers_must_exist_in_source(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
