@@ -3,15 +3,16 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from scripts.vault_cargo_test import valid_summary
+from scripts.vault_cargo_test import main, valid_summary
 
 
 WRAPPER = Path(__file__).with_name("vault_cargo_test.py")
 
 
 class VaultCargoTest(unittest.TestCase):
-    def run_project(self, source, *, target=True):
+    def run_project(self, source, *, target=True, unit_source=""):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "src").mkdir()
@@ -19,7 +20,7 @@ class VaultCargoTest(unittest.TestCase):
             (root / "Cargo.toml").write_text(
                 '[package]\nname = "wrapper-fixture"\nversion = "0.1.0"\nedition = "2021"\n'
             )
-            (root / "src/lib.rs").write_text("")
+            (root / "src/lib.rs").write_text(unit_source)
             if target:
                 (root / "tests/path_validation.rs").write_text(source)
             env = os.environ.copy()
@@ -47,6 +48,30 @@ class VaultCargoTest(unittest.TestCase):
             ).returncode, 0
         )
 
+    def test_ignored_unit_test_fails_full_suite(self):
+        result = self.run_project(
+            "#[test] fn works() {}",
+            unit_source="#[test] #[ignore] fn skipped() {}",
+        )
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
+    def test_ignored_doctest_fails_full_suite(self):
+        result = self.run_project(
+            "#[test] fn works() {}",
+            unit_source="/// ```ignore\n/// ignored example\n/// ```\npub fn example() {}",
+        )
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
+    def test_full_suite_output_fails_closed(self):
+        good = "running 1 test\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+        for output in ("", "unexpected output", good + "test result: malformed\n",
+                       good.replace("0 filtered out", "1 filtered out")):
+            with self.subTest(output=output), patch(
+                "scripts.vault_cargo_test.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=output),
+            ):
+                self.assertNotEqual(main(), 0)
+
     def test_failure(self):
         self.assertNotEqual(
             self.run_project('#[test] fn broken() { panic!("broken"); }').returncode, 0
@@ -56,9 +81,13 @@ class VaultCargoTest(unittest.TestCase):
         self.assertNotEqual(self.run_project("", target=False).returncode, 0)
 
     def test_malformed_and_duplicate_summaries(self):
-        summary = "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+        summary = "running 1 test\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
         self.assertTrue(valid_summary(summary))
         self.assertFalse(valid_summary(summary + "\n" + summary))
+        self.assertTrue(valid_summary(summary + "\n" + summary, named_target=False))
+        zero = summary.replace("running 1 test", "running 0 tests").replace("1 passed", "0 passed")
+        self.assertTrue(valid_summary(zero + "\n" + summary, named_target=False))
+        self.assertFalse(valid_summary(zero))
         self.assertFalse(valid_summary(summary.replace("0 ignored", "unknown ignored")))
         self.assertFalse(valid_summary(summary.replace("0 filtered out", "1 filtered out")))
 
