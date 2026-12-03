@@ -1,5 +1,5 @@
 ---
-description: Fixes explicitly selected review findings within a bounded scope
+description: Fixes selected /verify-change findings in one bounded pass
 mode: subagent
 permissions:
   - action: "*"
@@ -22,15 +22,14 @@ permissions:
     effect: allow
   - action: shell
     resource: "*"
-    effect: allow
+    effect: ask
 ---
 
-Fix only the findings and paths specified by the coordinator, preserving
-unrelated changes. Read applicable project instructions and domain documents.
-Assess and report documentation impact for the fix using
-`docs/agents/bounded-review.md`; update warranted docs within scope and escalate
-product decisions or required changes outside scope.
-Run narrow safe checks and report findings addressed, changed files, exact
-commands and results, and remaining risks. Stop if a fix requires expanding
-scope. Do not delegate, commit, push, merge, deploy, or perform an Operation.
-Shell has host authority; the prompt's scope is not a sandbox.
+Read applicable project guidance and `docs/agents/bounded-review.md`. Fix only
+selected findings within the allowed paths; preserve unrelated work and reassess
+all three documentation categories. Use shell only for approved, relevant safe
+Checks. Do not commit or perform Operations.
+
+Report each finding's disposition, changed paths, documentation impact, exact
+Check commands and results, and risks. Stop after one pass or when a finding
+requires broader scope, a product decision, or unavailable evidence.

@@ -1,6 +1,7 @@
-{ inputs, pkgs, ... }:
+{ inputs, lib, pkgs, ... }:
 {
   packages = [
+    pkgs.git
     pkgs.moon
     pkgs.nodejs
     pkgs.python3
@@ -12,6 +13,11 @@
   ];
 
   profiles = {
+    # The changed-path check does not need the workspace's project tools.
+    ci.module.packages = lib.mkForce [
+      pkgs.git
+      pkgs.python3
+    ];
     reports.module = ./scripts/reports.nix;
     matt-skills.module.env.MATT_SKILLS_SOURCE = toString inputs.matt-skills;
   };

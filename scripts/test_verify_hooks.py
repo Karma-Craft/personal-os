@@ -1,275 +1,265 @@
+import os
+import shutil
 import subprocess
 import tempfile
 import unittest
-import os
-import shutil
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLER = ROOT / "scripts/install_hooks.py"
 VERIFY = ROOT / "scripts/verify.py"
+ZERO = "0" * 40
 
 
-def write_fake_devenv(path, run_command):
-    path.write_text(
-        '#!/bin/sh\n'
-        'if [ "$4" = query ]; then\n'
-        '  echo \'{"projects":[{"id":"fixture"}]}\'\n'
-        '  exit 0\n'
-        'fi\n'
-        + run_command + '\n'
-    )
-    path.chmod(0o755)
+class VerificationTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.example = self.repo / "example"
+        self.result = self.root / "result"
+        self.devenv = self.root / "devenv"
+        self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        self.env.update(
+            GIT_CONFIG_GLOBAL=str(self.root / "gitconfig"),
+            GIT_CONFIG_NOSYSTEM="1",
+            PERSONAL_OS_DEVENV=str(self.devenv),
+            RESULT=str(self.result),
+        )
+        self.git("init", "-q", "-b", "first", "--object-format=sha1")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        shutil.copy(ROOT / "scripts/check_pr_changed_paths.py", scripts)
+        shutil.copy(VERIFY, scripts)
+        self.example.write_text("base")
+        self.base = self.commit("base")
+        self.blob = self.git("rev-parse", "HEAD:scripts/verify.py")
+        self.git("branch", "base")
 
+    def git(self, *args, check=True):
+        result = subprocess.run(
+            ["git", *args], cwd=self.repo, env=self.env, check=check,
+            capture_output=True, text=True,
+        )
+        return result.stdout.strip() if check else result
 
-class InstallHooksTest(unittest.TestCase):
-    def test_existing_hook_is_preserved_and_nothing_is_installed(self):
-        with tempfile.TemporaryDirectory() as directory:
-            subprocess.run(["git", "init", "-q", directory], check=True)
-            hooks = Path(directory) / ".git/hooks"
-            existing = hooks / "pre-commit"
-            existing.write_text("#!/bin/sh\nexit 42\n")
-            result = subprocess.run(
-                ["python3", str(INSTALLER)], cwd=directory, capture_output=True, text=True
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("already exists", result.stderr)
-            self.assertEqual(existing.read_text(), "#!/bin/sh\nexit 42\n")
-            self.assertFalse((hooks / "pre-push").exists())
+    def commit(self, message):
+        self.git("add", ".")
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD")
 
-    def test_installed_hook_ignores_unstaged_verifier(self):
-        with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory) / "repo"
-            repo.mkdir()
-            subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            (repo / "scripts").mkdir()
-            shutil.copy(VERIFY, repo / "scripts/verify.py")
-            subprocess.run(["python3", str(INSTALLER)], cwd=repo, check=True)
-            (repo / "example").write_text("staged")
-            subprocess.run(["git", "add", "example"], cwd=repo, check=True)
-            (repo / "scripts/verify.py").write_text("raise SystemExit(99)\n")
-            binary = Path(directory) / "bin"
-            binary.mkdir()
-            fake = binary / "devenv"
-            write_fake_devenv(fake, "exit 0")
-            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}")
-            result = subprocess.run([str(repo / ".git/hooks/pre-commit")], cwd=repo,
-                                    env=env, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+    def opt_in(self, blob=None):
+        # Run the actual documented config rather than duplicating the bootstrap in tests.
+        guide = (ROOT / "docs/README.md").read_text()
+        stanza = guide.split("```gitconfig\n", 1)[1].split("```", 1)[0]
+        config = self.repo / ".git/config"
+        with config.open("a") as stream:
+            stream.write(stanza.replace("REVIEWED_BLOB", blob or self.blob))
 
-    def test_push_requires_configured_base(self):
-        with tempfile.TemporaryDirectory() as directory:
-            subprocess.run(["git", "init", "-q", directory], check=True)
-            result = subprocess.run(
-                ["python3", str(VERIFY), "pre-push", "origin", "unused"],
-                cwd=directory, input=f"refs/heads/topic {'1' * 40} refs/heads/topic {'0' * 40}\n",
-                capture_output=True, text=True
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("git config", result.stderr)
+    def fake_moon(self, run_command):
+        self.devenv.write_text(
+            '#!/bin/sh\n'
+            'test "$1 $2 $3" = "shell -- moon" || exit 91\n'
+            'test -z "$(cat)" || exit 92\n'
+            'if [ "$4" = query ]; then\n'
+            '  echo \'{"projects":[{"id":"fixture"}]}\'\n'
+            '  exit 0\n'
+            'fi\n'
+            + run_command + '\n'
+        )
+        self.devenv.chmod(0o755)
 
-    def test_deletion_is_reported_without_requiring_a_base(self):
-        with tempfile.TemporaryDirectory() as directory:
-            subprocess.run(["git", "init", "-q", directory], check=True)
-            result = subprocess.run(
-                ["python3", str(VERIFY), "pre-push", "origin", "unused"],
-                cwd=directory, input=f"(delete) {'0' * 40} refs/heads/old {'1' * 40}\n",
-                capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("Deletion", result.stdout)
+    def run_push_hook(self, refs):
+        stdin = self.root / "refs"
+        stdin.write_text(refs)
+        return self.git(
+            "hook", "run", f"--to-stdin={stdin}", "pre-push", "--", "origin", "unused",
+            check=False,
+        )
 
-    def test_multi_ref_push_does_not_ignore_missing_base(self):
-        with tempfile.TemporaryDirectory() as directory:
-            subprocess.run(["git", "init", "-q", directory], check=True)
-            result = subprocess.run(
-                ["python3", str(VERIFY), "pre-push", "origin", "unused"],
-                cwd=directory,
-                input=f"(delete) {'0' * 40} refs/heads/old {'1' * 40}\n"
-                      f"refs/heads/topic {'1' * 40} refs/heads/topic {'0' * 40}\n",
-                capture_output=True, text=True,
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("branch.topic.verificationBase", result.stderr)
+    def verifier(self, *args):
+        return subprocess.run(
+            ["python3", str(VERIFY), *args], cwd=self.repo, env=self.env,
+            capture_output=True, text=True, stdin=subprocess.DEVNULL,
+        )
 
-    def test_commit_checks_staged_content_not_working_tree(self):
-        with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory) / "repo"
-            repo.mkdir()
-            subprocess.run(["git", "init", "-q", str(repo)], check=True)
-            (repo / "example").write_text("staged")
-            subprocess.run(["git", "add", "example"], cwd=repo, check=True)
-            (repo / "example").write_text("unstaged")
-            binary = Path(directory) / "bin"
-            binary.mkdir()
-            fake = binary / "devenv"
-            write_fake_devenv(fake, 'cat example > "$RESULT"')
-            result_path = Path(directory) / "result"
-            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
-            result = subprocess.run(
-                ["python3", str(VERIFY), "pre-commit"], cwd=repo,
-                env=env, capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result_path.read_text(), "staged")
+    def test_commit_uses_reviewed_blob_and_staged_tree_without_shadowing_legacy_hook(self):
+        # Use an effective global hooksPath, not merely an unused .git/hooks file.
+        hooks = self.root / "legacy hooks"
+        hooks.mkdir()
+        legacy = hooks / "pre-commit"
+        script = '#!/bin/sh\nprintf legacy >> "$RESULT"\n'
+        legacy.write_text(script)
+        legacy.chmod(0o755)
+        self.git("config", "--global", "core.hooksPath", str(hooks))
+        self.opt_in()
+        listed = self.git("hook", "list", "--show-scope", "pre-commit")
+        self.assertIn("personal-os-verify-commit", listed)
+        self.assertIn("hook from hookdir", listed)
+        self.fake_moon('cat example >> "$RESULT"')
 
-    def test_push_checks_pushed_commit_not_checkout(self):
-        with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory) / "repo"
-            repo.mkdir()
-            def git(*args):
-                return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
-            git("init", "-q", "-b", "topic")
-            git("config", "user.name", "Test")
-            git("config", "user.email", "test@example.invalid")
-            (repo / "scripts").mkdir()
-            shutil.copy(ROOT / "scripts/check_pr_changed_paths.py", repo / "scripts")
-            shutil.copy(VERIFY, repo / "scripts/verify.py")
-            (repo / "example").write_text("base")
-            git("add", ".")
-            git("commit", "-qm", "base")
-            git("branch", "base")
-            (repo / "example").write_text("pushed")
-            git("commit", "-qam", "pushed")
-            pushed = git("rev-parse", "HEAD")
-            (repo / "example").write_text("checkout")
-            git("commit", "-qam", "checkout")
-            git("config", "branch.topic.verificationBase", "refs/heads/base")
-            subprocess.run(["python3", str(INSTALLER)], cwd=repo, check=True)
-            (repo / "scripts/verify.py").write_text("raise SystemExit(99)\n")
-            binary = Path(directory) / "bin"
-            binary.mkdir()
-            fake = binary / "devenv"
-            write_fake_devenv(fake, 'cat example > "$RESULT"')
-            result_path = Path(directory) / "result"
-            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
-            result = subprocess.run(
-                [str(repo / ".git/hooks/pre-push"), "origin", "unused"], cwd=repo,
-                input=f"refs/heads/topic {pushed} refs/heads/topic {'0' * 40}\n",
-                env=env, capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result_path.read_text(), "pushed")
+        self.example.write_text("staged")
+        verifier = self.repo / "scripts/verify.py"
+        verifier.write_text("raise SystemExit(99)\n")
+        replacement = self.git("hash-object", "-w", "scripts/verify.py")
+        self.git("replace", self.blob, replacement)
+        self.git("add", ".")
+        self.example.write_text("unstaged")
+        result = self.git("commit", "-qm", "snapshot", check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.result.read_text(), "stagedlegacy")
+        self.assertEqual(legacy.read_text(), script)
+        self.assertEqual(self.git("config", "get", "core.hooksPath"), str(hooks))
 
-    def test_multi_ref_push_checks_all_commits_when_check_reads_stdin(self):
-        with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory) / "repo"
-            repo.mkdir()
+    def test_missing_reviewed_blob_fails_closed(self):
+        self.opt_in("1" * 40)
+        result = self.git("hook", "run", "pre-commit", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cat-file", result.stderr)
 
-            def git(*args):
-                return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+    def test_later_file_hook_can_stage_changes_outside_the_verified_snapshot(self):
+        legacy = self.repo / ".git/hooks/pre-commit"
+        legacy.write_text("#!/bin/sh\nprintf later > example\ngit add -- example\n")
+        legacy.chmod(0o755)
+        self.opt_in()
+        self.fake_moon('cat example > "$RESULT"')
+        self.example.write_text("staged")
+        self.git("add", "example")
 
-            git("init", "-q", "-b", "first")
-            git("config", "user.name", "Test")
-            git("config", "user.email", "test@example.invalid")
-            (repo / "scripts").mkdir()
-            shutil.copy(ROOT / "scripts/check_pr_changed_paths.py", repo / "scripts")
-            (repo / "example").write_text("base")
-            git("add", ".")
-            git("commit", "-qm", "base")
-            git("branch", "base")
-            (repo / "example").write_text("first")
-            git("commit", "-qam", "first")
-            first = git("rev-parse", "HEAD")
-            git("checkout", "-qb", "second")
-            (repo / "example").write_text("second")
-            git("commit", "-qam", "second")
-            second = git("rev-parse", "HEAD")
-            for branch in ("first", "second"):
-                git("config", f"branch.{branch}.verificationBase", "refs/heads/base")
-            subprocess.run(["python3", str(INSTALLER)], cwd=repo, check=True)
+        self.git("commit", "-qm", "index changed by file hook")
+        self.assertEqual(self.result.read_text(), "staged")
+        self.assertEqual(self.git("show", "HEAD:example"), "later")
 
-            binary = Path(directory) / "bin"
-            binary.mkdir()
-            fake = binary / "devenv"
-            write_fake_devenv(fake, 'cat >/dev/null\ncat example >> "$RESULT"\necho >> "$RESULT"')
-            result_path = Path(directory) / "result"
-            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}", RESULT=str(result_path))
-            prefix = f"refs/heads/first {first} refs/heads/"
-            suffix = f" {'0' * 40}\n"
-            first_line = prefix + "x" * (8192 - len(prefix) - len(suffix)) + suffix
-            result = subprocess.run(
-                [str(repo / ".git/hooks/pre-push"), "origin", "unused"], cwd=repo,
-                input=first_line + f"refs/heads/second {second} refs/heads/second {'0' * 40}\n",
-                env=env, capture_output=True, text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result_path.read_text().splitlines(), ["first", "second"])
+    def test_push_requires_one_base_and_skips_deletions(self):
+        self.opt_in()
+        deleted = f"(delete) {ZERO} refs/heads/old {self.base}\n"
+        result = self.run_push_hook(deleted)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Deletion", result.stdout + result.stderr)
+        first = f"refs/heads/first {self.base} refs/heads/first {ZERO}\n"
+        result = self.run_push_hook(deleted + first)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("branch.first.verificationBase", result.stderr)
+        for name in ("base", "first"):
+            self.git("config", "--add", "branch.first.verificationBase", f"refs/heads/{name}")
+        result = self.run_push_hook(first)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Configure exactly one branch.first.verificationBase", result.stderr)
+
+    def test_native_push_checks_each_exact_oid_against_its_own_base(self):
+        self.example.write_text("first")
+        first = self.commit("first")
+        self.git("switch", "-qc", "second-base", "base")
+        for index in range(31):
+            (self.repo / f"base-file-{index}").touch()
+        self.commit("second base")
+        self.git("switch", "-qc", "second")
+        self.example.write_text("second")
+        second = self.commit("second")
+        self.example.write_text("other checkout")
+        other = self.commit("not the pushed commit")
+        # The named local branches and working tree need not match the advertised OIDs.
+        self.git("branch", "-f", "first", other)
+        self.git("replace", second, other)
+        self.git("config", "branch.first.verificationBase", "refs/heads/base")
+        self.git("config", "branch.second.verificationBase", "refs/heads/second-base")
+        self.opt_in()
+        self.fake_moon('cat example >> "$RESULT"\necho >> "$RESULT"')
+        legacy_input = self.root / "legacy-input"
+        legacy = self.repo / ".git/hooks/pre-push"
+        legacy.write_text(f'#!/bin/sh\ncat > "{legacy_input}"\n')
+        legacy.chmod(0o755)
+        prefix = f"refs/heads/first {first} refs/heads/"
+        suffix = f" {ZERO}\n"
+        refs = prefix + "x" * (8192 - len(prefix) - len(suffix)) + suffix
+        refs += f"refs/heads/second {second} refs/heads/second {ZERO}\n"
+
+        result = self.run_push_hook(refs)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.result.read_text().splitlines(), ["first", "second"])
+        self.assertEqual(legacy_input.read_text(), refs)
+
+        self.git("config", "branch.second.verificationBase", "refs/heads/base")
+        result = self.run_push_hook(refs)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("32", result.stdout + result.stderr)
+
+    def test_native_branch_push_with_follow_tags_requires_branch_only_opt_out(self):
+        self.git("tag", "-am", "release", "release")
+        remote = self.root / "remote.git"
+        self.git("init", "-q", "--bare", "--object-format=sha1", str(remote))
+        self.git("config", "branch.first.verificationBase", "refs/heads/base")
+        self.git("config", "push.followTags", "true")
+        self.opt_in()
+        self.fake_moon('cat example >> "$RESULT"')
+
+        result = self.git("push", str(remote), "first", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Tag pushes are not supported", result.stderr)
+        self.assertIn("git push --no-follow-tags", result.stderr)
+        self.assertFalse(self.result.exists())
+        self.assertEqual(self.git("-C", str(remote), "for-each-ref"), "")
+
+        self.git("push", "--no-follow-tags", str(remote), "first")
+        self.assertEqual(self.result.read_text(), "base")
+        self.assertEqual(self.git("-C", str(remote), "for-each-ref", "--format=%(refname)"),
+                         "refs/heads/first")
+
+    def test_push_rejects_explicit_tag_source_destination_and_deletion(self):
+        self.git("tag", "release")
+        self.opt_in()
+        for local_ref, local_sha, remote_ref, remote_sha in (
+            ("refs/tags/release", self.base, "refs/heads/other", ZERO),
+            ("refs/heads/first", self.base, "refs/tags/release", ZERO),
+            ("(delete)", ZERO, "refs/tags/release", self.base),
+        ):
+            with self.subTest(local_ref=local_ref, remote_ref=remote_ref):
+                result = self.run_push_hook(f"{local_ref} {local_sha} {remote_ref} {remote_sha}\n")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Tag pushes are not supported", result.stderr)
+                self.assertIn("git push --no-follow-tags", result.stderr)
 
     def test_each_project_needs_every_task_required_by_the_check(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            repo = root / "repo"
-            repo.mkdir()
+        (self.repo / ".moon").mkdir()
+        (self.repo / ".moon/workspace.yml").write_text("projects: ['apps/*/moon.yml']\n")
+        tasks = ("format", "lint", "test")
 
-            def git(*args):
-                return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
-
-            git("init", "-q", "-b", "fixtures")
-            git("config", "user.name", "Test")
-            git("config", "user.email", "test@example.invalid")
-            (repo / ".moon").mkdir()
-            (repo / ".moon/workspace.yml").write_text("projects: ['apps/*/moon.yml']\n")
-            (repo / "scripts").mkdir()
-            shutil.copy(ROOT / "scripts/check_pr_changed_paths.py", repo / "scripts")
-            for project in ("complete", "partial"):
-                source = repo / "apps" / project
-                source.mkdir(parents=True)
-                (source / project).touch()
-            tasks = ("format", "lint", "test")
-
-            def configure(project, names):
-                (repo / f"apps/{project}/moon.yml").write_text(
-                    "tasks:\n" + "".join(
-                        f"  {task}:\n    command: 'test -f {project}'\n" for task in names
-                    )
-                )
-                git("add", ".")
-
-            configure("complete", tasks)
-            git("commit", "-qm", "base")
-            base = git("rev-parse", "HEAD")
-
-            # Keep the real Moon scheduler; only bypass provisioning for this synthetic repo.
-            binary = root / "bin"
-            binary.mkdir()
-            fake = binary / "devenv"
-            fake.write_text('#!/bin/sh\nshift 2\nexec "$@"\n')
-            fake.chmod(0o755)
-            env = dict(os.environ, PATH=f"{binary}:{os.environ['PATH']}")
-
-            for missing in tasks:
-                with self.subTest(missing=missing):
-                    configure("partial", [task for task in tasks if task != missing])
-                    staged = subprocess.run(
-                        ["python3", str(VERIFY), "pre-commit"], cwd=repo, env=env,
-                        capture_output=True, text=True,
-                    )
-                    if missing == "format":
-                        self.assertNotEqual(staged.returncode, 0, staged.stdout)
-                        self.assertIn("Unknown task format for project partial", staged.stderr)
-                    else:
-                        self.assertEqual(staged.returncode, 0, staged.stderr)
-                    git("commit", "-qm", f"missing {missing}")
-                    head = git("rev-parse", "HEAD")
-                    result = subprocess.run(
-                        ["python3", str(VERIFY), "ci", base, head], cwd=repo, env=env,
-                        capture_output=True, text=True,
-                    )
-                    self.assertNotEqual(result.returncode, 0, result.stdout)
-                    self.assertIn(f"Unknown task {missing} for project partial", result.stderr)
-
-            configure("partial", tasks)
-            git("commit", "-qm", "complete")
-            result = subprocess.run(
-                ["python3", str(VERIFY), "ci", base, git("rev-parse", "HEAD")],
-                cwd=repo, env=env, capture_output=True, text=True,
+        def configure(project, names):
+            source = self.repo / "apps" / project
+            source.mkdir(parents=True, exist_ok=True)
+            (source / project).touch()
+            (source / "moon.yml").write_text(
+                "tasks:\n" + "".join(f"  {task}:\n    command: 'test -f {project}'\n" for task in names)
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            for project in ("complete", "partial"):
-                for task in tasks:
-                    self.assertIn(f"{project}:{task}", result.stdout)
+            self.git("add", ".")
+
+        configure("complete", tasks)
+        base = self.commit("complete project")
+        # Use the actual Moon scheduler, without provisioning the synthetic repo.
+        self.devenv.write_text('#!/bin/sh\nshift 2\nexec "$@"\n')
+        self.devenv.chmod(0o755)
+
+        for missing in tasks:
+            with self.subTest(missing=missing):
+                configure("partial", [task for task in tasks if task != missing])
+                staged = self.verifier("pre-commit")
+                if missing == "format":
+                    self.assertNotEqual(staged.returncode, 0, staged.stdout)
+                    self.assertIn("Unknown task format for project partial", staged.stderr)
+                else:
+                    self.assertEqual(staged.returncode, 0, staged.stderr)
+                result = self.verifier("ci", base, self.commit(f"missing {missing}"))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"Unknown task {missing} for project partial", result.stderr)
+
+        configure("partial", tasks)
+        result = self.verifier("ci", base, self.commit("complete"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for project in ("complete", "partial"):
+            for task in tasks:
+                self.assertIn(f"{project}:{task}", result.stdout)
 
 
 if __name__ == "__main__":

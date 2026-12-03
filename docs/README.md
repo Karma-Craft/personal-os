@@ -52,13 +52,67 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
 ## Local verification hooks
 
-For locally trusted code, explicitly install the optional hooks with
-`python3 scripts/install_hooks.py`. The installer refuses to overwrite existing
-hooks or its installed verifier; integrate existing hooks manually. It copies a
-trusted verifier into the Git hooks directory, so subsequent unstaged edits to
-`scripts/verify.py` cannot bypass it. To update it, review the new verifier,
-remove the three installed hook files, and reinstall. The pre-commit hook runs
-format Checks on the staged tree in a temporary checkout. The pre-push hook runs
+Opt in from the locked `devenv shell`, and use that shell for commits and pushes.
+Config hooks need **Git 2.54 or newer**; older Git (including clients using an
+older embedded Git) may silently ignore the keys. Check `git --version` before
+editing config. These hooks do not change `core.hooksPath` or replace file hooks.
+
+**Only hooks that leave the index unchanged are supported with this setup.**
+Git runs configured pre-commit hooks before the traditional pre-commit file
+hook. The format Check reads a snapshot of the index when it runs; it cannot
+attest to changes staged by a later hook. If an existing hook stages changes,
+do not opt in without first changing that workflow to stage them before committing.
+
+Review `scripts/verify.py` in a trusted commit and get its literal blob ID
+(replace `HEAD` with that commit if needed):
+
+```sh
+git --no-replace-objects show HEAD:scripts/verify.py
+git --no-replace-objects rev-parse HEAD:scripts/verify.py
+```
+
+Check the effective config for collisions before adding the two hook names:
+
+```sh
+git config get --includes --show-origin --regexp '^hook\.personal-os-verify-(commit|push)\.'
+```
+
+Only proceed if there are no matches (exit status 1). If a name is already in
+use, leave it alone. Open the local config only if Git supports listing config
+hooks (exit 1 here means there are no existing pre-commit hooks):
+
+```sh
+(
+    status=0
+    git hook list --show-scope pre-commit >/dev/null 2>&1 || status=$?
+    case $status in
+        0|1) git config edit --local ;;
+        *) echo "Cannot list Git config hooks; use Git 2.54+ from devenv." >&2; exit 1 ;;
+    esac
+)
+```
+
+Add the following, replacing **both** `REVIEWED_BLOB` placeholders with the
+reviewed ID:
+
+```gitconfig
+[hook "personal-os-verify-commit"]
+    event = pre-commit
+    command = "sh -c 'code=$(git --no-replace-objects cat-file blob \"$1\" </dev/null) && shift && exec python3 -I -c \"$code\" \"$@\"' personal-os-hook REVIEWED_BLOB pre-commit"
+[hook "personal-os-verify-push"]
+    event = pre-push
+    command = "sh -c 'code=$(git --no-replace-objects cat-file blob \"$1\" </dev/null) && shift && exec python3 -I -c \"$code\" \"$@\"' personal-os-hook REVIEWED_BLOB pre-push"
+```
+
+Run `git hook list --show-scope pre-commit` and `git hook list --show-scope pre-push`
+to confirm each configured name appears alongside any existing hooks. The
+literal blob is independent of the index and working tree. Keep its reviewed
+commit reachable so Git cannot prune the blob. To refresh, review the new blob
+and update both IDs with `git config edit --local`. To remove, delete only the
+two added sections in that editor.
+
+The pre-commit hook runs format Checks on its staged snapshot in a temporary
+checkout. The pre-push hook runs
 format, lint, and test Checks and the 30-path limit on each pushed branch's actual
 commit. Shared verification, including CI, requires every Moon project in the
 snapshot to define the tasks required by that check. Moon still runs each
@@ -69,7 +123,11 @@ git config --local branch.my-branch.verificationBase refs/remotes/origin/main
 ```
 
 Keep that ref current. Missing or ambiguous bases and shallow history fail closed;
-deletions need no base. Unnamed pushes must be performed from a named local branch.
+branch deletions need no base. Push from a named local branch to select its PR
+base. Tag pushes are intentionally unsupported, including automatic tags and tag
+deletions. For a branch-only push, omit explicit tag refspecs and use
+`git push --no-follow-tags` to override `push.followTags`.
+
 The temporary checkout is **not a sandbox**: project checks execute code with your
 user's permissions and environment. Use these hooks only for locally trusted code;
 verify untrusted PRs separately in an appropriately isolated environment. Git

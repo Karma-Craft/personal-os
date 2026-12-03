@@ -12,6 +12,9 @@ def snapshot_check(commit, full=False, base=None):
     # Git exposes repository-specific variables to hooks; do not let them
     # redirect checkout or checks back into the caller's repository.
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    # Global hooks and checkout filters must not run in the temporary clone.
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+               GIT_NO_REPLACE_OBJECTS="1")
     with tempfile.TemporaryDirectory(prefix="project-verification-") as directory:
         subprocess.run(
             ["git", "clone", "--quiet", "--shared", "--no-checkout", ".", directory],
@@ -26,7 +29,10 @@ def snapshot_check(commit, full=False, base=None):
                 [sys.executable, "scripts/check_pr_changed_paths.py", base, commit],
                 cwd=directory, check=True, env=env, stdin=subprocess.DEVNULL,
             )
-        moon = ["devenv", "shell", "--", "moon"]
+        # Moon reads these even for explicit targets in CI. The temporary
+        # checkout may not have Moon's default branch or the runner's merge ref.
+        env.update(MOON_BASE=base or commit, MOON_HEAD=commit)
+        moon = [os.environ.get("PERSONAL_OS_DEVENV", "devenv"), "shell", "--", "moon"]
         graph = subprocess.check_output(
             [*moon, "query", "projects", "--cache", "off"],
             cwd=directory, env=env, stdin=subprocess.DEVNULL, text=True,
@@ -79,6 +85,8 @@ def resolve_push(base, sha, *, ref_required=True):
 
 
 def main():
+    # Inspect the actual staged/pushed objects even if local replace refs exist.
+    os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"
     if len(sys.argv) == 4 and sys.argv[1] == "ci":
         try:
             base, head = resolve_push(sys.argv[2], sys.argv[3], ref_required=False)
@@ -99,7 +107,14 @@ def main():
             if len(fields) != 4:
                 print("Invalid pre-push input", file=sys.stderr)
                 return 2
-            local_ref, local_sha, _, _ = fields
+            local_ref, local_sha, remote_ref, _ = fields
+            if local_ref.startswith("refs/tags/") or remote_ref.startswith("refs/tags/"):
+                print(
+                    "Tag pushes are not supported by verification. "
+                    "For a branch-only push, omit tag refspecs and use git push --no-follow-tags.",
+                    file=sys.stderr,
+                )
+                return 2
             if set(local_sha) == {"0"}:
                 print("Deletion: no project checks to run.")
                 continue
