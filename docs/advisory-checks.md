@@ -83,38 +83,46 @@ a missing assertion or be equivalent to the original; sites on uncovered
 lines are not run and are not survivors. Review the changes, not just the score.
 When comparing runs, ignore Mutator's `:tested-at` timestamp.
 
-## Rust advisory Check
+## Rust coverage Check
+
+From the root of a fresh, disposable checkout of a trusted revision, use
+the tools pinned by `devenv.lock`. The `vault-access` tests use synthetic
+paths and do not need a vault, credentials, or AWS. Review the code, tests,
+dependencies, and build and Cargo configuration before running changed
+revisions. Use a trusted host and an environment without live data or
+credentials. The checkout is not a sandbox: Cargo can inherit environment
+and configuration from outside it, and `--offline` only restricts Cargo's
+network access, not code it runs. Devenv bootstrap may still download packages.
 
 ```sh
-devenv --profile reports shell -- bash scripts/rust-reports.sh
-devenv --profile reports shell -- python3 -m unittest discover -s scripts/tests -p test_rust_reports.py
+devenv --profile reports shell -- bash <<'SH'
+  set -e
+  cd apps/vault-access
+  mkdir -p target/coverage/rust
+  LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)" \
+    cargo llvm-cov --offline --locked --lcov --output-path target/coverage/rust/lcov.info
+SH
 ```
 
-The Check copies only the reviewed `apps/vault-access` manifest, lockfile,
-source and tests into a new temporary directory. It does not copy Cargo config,
-credentials, a vault, previous reports, or build artifacts. The reviewed tests
-exercise lexical path validation and do not access a vault or service. Input
-digests deliberately stop the Check if any of those files change: review the
-new code, tests, dependencies, build behavior and local writes for safety before
-updating them. Mutator's worker overlays symlink files only within that copy.
-The tools start with an empty temporary home and Cargo home, and no inherited
-environment except the trusted profile's `PATH`. The script checks the physical
-temporary project directory and each ancestor for `.cargo/config` and
-`.cargo/config.toml` before running Cargo. Run on a trusted host and do not
-concurrently change the inputs or temporary ancestors. This is not a sandbox:
-it does not enforce filesystem or network isolation. Bootstrap may download
-Nix packages, but the Check does not install runtime dependencies. The locked
-Nix profile supplies cargo-llvm-cov and LLVM tools matching the Rust compiler.
+Inspect `apps/vault-access/target/coverage/rust/lcov.info` in the disposable
+checkout after a successful run. For a terminal summary instead, omit
+`--lcov --output-path target/coverage/rust/lcov.info`. This workflow does not
+allowlist or hash inputs, reject symlinks, clear the environment, filter or
+validate LCOV records, or check advisory tool outputs. Do not commit reports.
 
-Native `cargo llvm-cov --offline --locked` runs the tests in the new copy.
-The script keeps the `src/lib.rs` LCOV record, checks it has valid line data
-and at least one hit, then passes it to Crapper and Mutator through
-`--use-existing-coverage`. Mutator uses `cargo test --offline --locked`.
-Exit 3 (survivors) is advisory; exit 2 (baseline or worker failure) fails the
-Check, as do other tool failures or missing reports. On success the script
-prints the disposable directory, LCOV and `.metrics` paths. Inspect them there
-and remove the directory when finished. Nothing is copied back to the source
-tree. Reports are advisory, with no score thresholds. A mutation marked killed
-may have failed to compile rather than being detected by a test assertion: Mutator
-classifies any nonzero test command as killed. Review individual mutations
-and test output rather than treating the score as proof of test quality.
+Crapper, Dryer, and Mutator are optional, not part of the coverage Check.
+To investigate `src/lib.rs`, run any of these separately from
+`apps/vault-access` inside the same reports profile, after generating fresh
+LCOV for tools that consume it:
+
+```sh
+crapper --use-existing-coverage src/lib.rs
+dryer src/lib.rs
+mutator --use-existing-coverage --max-workers 1 \
+  --test-command 'cargo test --offline --locked' src/lib.rs
+```
+
+Inspect `.metrics` in the disposable checkout, then discard the checkout.
+Mutator exit `3` means a survivor; exit `2` signals a baseline or worker
+failure. A killed mutant may have failed to compile rather than failed an
+assertion. No score is a gate.
