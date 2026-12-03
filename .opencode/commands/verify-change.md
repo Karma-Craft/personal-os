@@ -47,17 +47,32 @@ Coordinate in this primary session: $ARGUMENTS
    exactly once with fresh reviewers. If a new snapshot cannot be obtained, stop
    INCOMPLETE. After that re-review, stop and escalate any remaining findings
    to the human; do not start another fix pass or review cycle.
-6. Run applicable safe project Checks independently of the agents. For changes
-   affecting `apps/vault-access`, run `moon run vault-access:format`,
+ 6. Run applicable safe project Checks independently of the agents against the
+    latest reviewed head (the initial head if there was no fix). For each Check,
+    create a fresh, isolated detached Git worktree at that full head SHA in a
+    newly created temporary directory; run it from that worktree's root, never
+    from the user's working tree. Before running it, verify the worktree HEAD
+    is the reviewed SHA, tracked checkout contents match that revision, and no
+    pre-existing untracked or ignored files can affect the Check. Include
+    submodules, generated inputs, and checkout filters where relevant: if the
+    required inputs cannot be established as matching the reviewed revision,
+    do not run the Check and mark the result INCOMPLETE. Inspect the Check and
+    its dependencies for safety before running; a separate worktree is not a
+    hard sandbox and must not be used to justify destructive or live actions.
+    Do not overwrite, clean, or remove user files or worktrees. Remove only
+    temporary worktrees and directories created by this workflow when safe.
+    Record the checked SHA and any necessary external dependencies or setup.
+    For changes affecting `apps/vault-access`, run `moon run vault-access:format`,
    `moon run vault-access:lint`, and `moon run vault-access:test` from the
-   repository root. The project is a lexical vault-access slice, not a full
+    isolated worktree root. The project is a lexical vault-access slice, not a full
    Obsidian MCP. For other affected projects inspect their `moon.yml` and run
    applicable checks; report any not run and why. Never run an Operation as a
    Check. Record each command, exit status and relevant output.
- 7. Recheck the base and head SHAs, the complete diff, binary evidence, and
+  7. Recheck the base and latest reviewed head SHAs, the complete diff, binary evidence, and
     revision-labelled context supplied to the reviewers. If the target or
     evidence changed or cannot be verified, stop INCOMPLETE and escalate
-   rather than starting another review cycle. Report spec, SHAs, diff evidence,
+    rather than starting another review cycle. Report the spec, base, initial
+    head and latest reviewed head (even if they are the same), diff evidence,
    both child reports and findings, commands and results, gaps, and whether
    the review is complete. Missing or failed checks or reviews are INCOMPLETE;
    human review is required in all cases. Deterministic CI remains independent:
