@@ -14,13 +14,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Test changed-path check
-        run: python3 -m unittest scripts.test_pr_changed_paths
+        run: |
+          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
+          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
+            python3 -m unittest scripts.test_pr_changed_paths
       - name: Check changed paths
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/check_pr_changed_paths.py "$PR_BASE_SHA" "$PR_HEAD_SHA"
+        run: |
+          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
+          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
+            python3 scripts/check_pr_changed_paths.py "$PR_BASE_SHA" "$PR_HEAD_SHA"
 
   discovery:
     name: Moon project discovery

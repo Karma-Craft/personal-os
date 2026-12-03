@@ -3,6 +3,7 @@
   packages = [
     pkgs.moon
     pkgs.nodejs
+    pkgs.python3
     pkgs.rtk
     pkgs.rustc
     pkgs.cargo
