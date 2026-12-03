@@ -12,8 +12,8 @@ INPUTS = {
     'Cargo.toml': '8d3cec9389775cfc5d9ad194d34c74a02f5a9f5e463335ba017abe752afb3b5f',
     'Cargo.lock': '92ebf71b4df79e11cfdd9c2225bcfbe7cc53eb336587491c9a265f18e75de86e',
     'src/lib.rs': '569ddd3b03689b9fb14988833b62ae88fc3b5fff2702372c691d8d8fed911efc',
-    'src/main.rs': '1491a7fd485feb5c2c2f1f408cf7026ee2b46a26ed1b2b2fe52dcc9bb4ac3ae1',
-    'tests/path_validation.rs': '9077370bc791b76e80bc084495125e76bd325fb02545d46e973cfa39808fec7a',
+    'src/main.rs': 'f80f55f01b1ddbd51e8c4de49620ab1b344c95aa466bdfbe01c8d0d1c532652b',
+    'tests/path_validation.rs': '504ff4ac3f5dd2d321a91fb868752c96d0f4f27b6a94830242477fa4303e6f08',
 }
 
 
@@ -99,6 +99,16 @@ def run():
     run_dir = Path(tempfile.mkdtemp(prefix='rust-advisory-'))
     root = run_dir / 'project'
     copy_inputs(source, root)
+    # Cargo also searches upward from its working directory, independently of CARGO_HOME.
+    physical_root = root.resolve(strict=True)
+    for directory in (physical_root, *physical_root.parents):
+        for name in ('config', 'config.toml'):
+            config = directory / '.cargo' / name
+            try:
+                config.lstat()
+            except FileNotFoundError:
+                continue
+            raise ValueError(f'refusing inherited Cargo configuration: {config}')
     home = run_dir / 'home'
     home.mkdir()
     env = {'PATH': os.environ['PATH'], 'HOME': str(home), 'CARGO_HOME': str(home / 'cargo'),

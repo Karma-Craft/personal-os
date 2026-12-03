@@ -97,8 +97,10 @@ exercise lexical path validation and do not access a vault or service. Input
 digests deliberately stop the Check if any of those files change: review the
 new code, tests, dependencies, build behavior and local writes for safety before
 updating them. Mutator's worker overlays symlink files only within that copy.
-The subprocess environment uses an empty temporary home and Cargo home; tests
-use `--offline --locked`. Network isolation is not enforced by this script.
+The subprocess environment uses an empty temporary home and Cargo home. The
+script refuses to run if Cargo could inherit `.cargo/config` or
+`.cargo/config.toml` from the temporary project directory or an ancestor.
+Tests use `--offline --locked`. Network isolation is not enforced by this script.
 Bootstrap may download Nix packages, but the Check does not install runtime
 dependencies. The locked Nix profile supplies cargo-llvm-cov and LLVM tools
 matching the pinned Rust compiler.

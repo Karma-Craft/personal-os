@@ -1,4 +1,7 @@
 import importlib.util
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +13,35 @@ spec.loader.exec_module(reports)
 
 
 class ReportChecks(unittest.TestCase):
+    def test_runner_refuses_ancestor_cargo_configuration_before_running_tools(self):
+        script = Path(reports.__file__)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config_dir = root / '.cargo'
+            config_dir.mkdir()
+            temp_dir = root / 'nested' / 'tmp'
+            temp_dir.mkdir(parents=True)
+            tools = root / 'bin'
+            tools.mkdir()
+            marker = root / 'cargo-ran'
+            cargo = tools / 'cargo'
+            cargo.write_text('#!/bin/sh\n: > "${0%/*}/../cargo-ran"\n')
+            cargo.chmod(0o755)
+            for name in ('config', 'config.toml'):
+                with self.subTest(name=name):
+                    config = config_dir / name
+                    config.write_text('# harmless Cargo config\n')
+                    result = subprocess.run(
+                        [sys.executable, str(script)], cwd=root,
+                        env={**os.environ, 'TMPDIR': str(temp_dir), 'PATH': str(tools)},
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn('refusing inherited Cargo configuration', result.stderr)
+                    self.assertIn(f'.cargo/{name}', result.stderr)
+                    self.assertFalse(marker.exists())
+                    config.unlink()
+
     def test_coverage_requires_exact_source_and_hit(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
