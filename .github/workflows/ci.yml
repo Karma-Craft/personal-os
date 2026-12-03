@@ -54,6 +54,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Test Rust check wrapper
+        run: |
+          rev=$(jq -er '.nodes["nixpkgs-src"].locked.rev' devenv.lock)
+          nix shell "github:NixOS/nixpkgs/$rev#devenv" -c devenv shell -- \
+            python3 -m unittest scripts.test_vault_cargo_test
       - name: Provision locked devenv and run Rust checks
         env:
           MOON_CACHE: 'off'

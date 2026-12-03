@@ -18,3 +18,10 @@ repository root, after provisioning the devenv shell:
 ```sh
 devenv shell -- moon run vault-access:format vault-access:lint vault-access:test
 ```
+
+The test task runs `python3 ../../scripts/vault_cargo_test.py` from this
+directory. It runs `cargo test --offline --locked` for the full suite, then
+`cargo test --offline --locked --test path_validation` and requires a positive
+passed count with no ignored or filtered tests in that target. The second run
+fails closed if Cargo's test summary cannot be parsed. This is not network
+isolation and does not guarantee that tests are meaningful.
