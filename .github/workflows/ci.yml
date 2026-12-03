@@ -21,7 +21,9 @@ jobs:
           installer-version: '2.36.0'
       - name: Install locked Cachix client
         run: sh scripts/install-ci-tool.sh cachix
-      - uses: cachix/cachix-action@v16
+      - name: Set USER for Cachix
+        run: printf 'USER=%s\n' "$(id -un)" >> "$GITHUB_ENV"
+      - uses: cachix/cachix-action@v17
         with:
           name: devenv
           skipPush: true
@@ -46,7 +48,7 @@ jobs:
       - uses: cachix/install-nix-action@v32.1.0
       - name: Install locked Cachix client
         run: sh scripts/install-ci-tool.sh cachix
-      - uses: cachix/cachix-action@v16
+      - uses: cachix/cachix-action@v17
         with:
           name: devenv
           skipPush: true
@@ -71,7 +73,7 @@ jobs:
       - uses: cachix/install-nix-action@v32.1.0
       - name: Install locked Cachix client
         run: sh scripts/install-ci-tool.sh cachix
-      - uses: cachix/cachix-action@v16
+      - uses: cachix/cachix-action@v17
         with:
           name: devenv
           skipPush: true
