@@ -16,6 +16,9 @@ For the planned vault server, see the [Obsidian MCP implementation
 specification](designs/obsidian-vault-mcp.md).
 For the planned always-on OpenCode host, see the [OpenCode remote host design](designs/opencode-remote-host.md).
 
+Design docs live in `docs/designs/`. Durable decisions live as ADRs in
+[`docs/adr/`](adr/), and domain terms in the root [glossary](../GLOSSARY.md).
+
 ## Ownership and dependency edges
 
 Native manifests remain authoritative for project dependencies and commands.

@@ -8,7 +8,7 @@
 
 ## Outcome and boundaries
 
-The planned Rust Model Context Protocol (MCP) server serves one owner and one vault. It is an independently runnable app inside the Personal OS monorepo, not a separate repository or part of `nix-config`; its exact subdirectory is not established here. This snapshot does not require or authorize implementation now. The owner has one remote vault, synced by Self-hosted LiveSync through an S3 bucket, not an assumed second test vault. OpenCode starts the server over stdio from its `mcp` configuration on whichever machine runs OpenCode. A failed gate leaves the system at the last passed milestone.
+The planned Rust Model Context Protocol (MCP) server serves one owner and one vault. It is an independently runnable app inside the Personal OS monorepo, not a separate repository or part of `nix-config`. The first slice, lexical path validation, exists as [`apps/vault-access`](../../apps/vault-access/README.md); where the MCP server itself lives is not established here. This snapshot does not require or authorize implementation now. The owner has one remote vault, synced by Self-hosted LiveSync through an S3 bucket, not an assumed second test vault. OpenCode starts the server over stdio from its `mcp` configuration on whichever machine runs OpenCode. A failed gate leaves the system at the last passed milestone.
 
 | Stage | Delivery | Data and authority |
 |---|---|---|
