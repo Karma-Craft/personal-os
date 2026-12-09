@@ -1,0 +1,8 @@
+---
+status: accepted
+date: 2026-12-07
+---
+
+# Run OpenCode on an always-on NixOS EC2 instance
+
+One x86 `t3.small` in `us-east-1` runs OpenCode as an always-on server, so the owner can use it from the iPhone app when the laptops are off. It runs NixOS from nix-config's provider-neutral `cloud-vm` host plus an AWS-specific `hardware-aws.nix`. x86 matches the owner's PC, which builds the system and pushes it to the host; the host never builds its own configuration. On ARM, every package missing from the binary cache would build under emulation.
