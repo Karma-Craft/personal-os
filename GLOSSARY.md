@@ -19,7 +19,7 @@ _Avoid_: User, admin
 ### Vault
 
 **Vault**:
-The owner's one Obsidian notes collection, synced across all of the **Owner**'s devices.
+The **Owner**'s one Obsidian notes collection, synced across all of the **Owner**'s devices.
 _Avoid_: Notes, workspace
 
 **Real vault**:
@@ -43,7 +43,7 @@ The **Owner**'s explicit, per-**Edit** decision to apply exactly the proposed by
 _Avoid_: Consent, confirmation
 
 **Applied locally**:
-The only success an **Edit** can claim: it reached the host's sync database and passed the post-sync check, with no claim that other devices have it.
+The only success an **Edit** can claim: it took effect on the **Remote host**'s copy of the **Vault**, with no claim that other devices have it.
 _Avoid_: Saved, synced, delivered
 
 ### Rollout
