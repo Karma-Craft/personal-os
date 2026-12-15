@@ -6,8 +6,9 @@
 #   STACK=disposable scripts/pulumi up    # or another stack
 #   scripts/pulumi up --stack disposable  # or an explicit stack flag
 #
-# Put the Pulumi command first. The script adds `--stack "${STACK:-dev}"` only
-# to commands that operate on one stack, and refuses flags that print secrets.
+# Put the Pulumi command first. To commands that operate on one stack, the
+# script adds `--stack "${STACK:-dev}"` before your arguments, so your own
+# stack flag wins. It refuses flags that print secrets.
 set -euo pipefail
 
 # The vault holding the stack passphrase. It is separate from the vault of the
@@ -50,17 +51,13 @@ case "$cmd" in
     ;;
 esac
 
-# Read any explicit stack flag in all of Pulumi's forms, up to a `--`.
+# Read an explicit stack flag, up to a `--`, for the STACK mismatch guard.
 explicit_stack=''
 has_stack=false
-end=${#args[@]}
 for ((i = 0; i < ${#args[@]}; i++)); do
   arg="${args[i]}"
   case "$arg" in
-    --)
-      end=$i
-      break
-      ;;
+    --) break ;;
     --show-secrets | --show-secrets=* | --secrets | --secrets=*)
       die 64 "scripts/pulumi refuses $arg: Moon writes task output to .moon/cache," \
         "so a printed secret would stay on disk. If you must see one, run this" \
@@ -90,9 +87,15 @@ done
 if [[ "$has_stack" == true && -n "${STACK:-}" && "$explicit_stack" != "$STACK" ]]; then
   die 64 "STACK=$STACK disagrees with the explicit stack flag ($explicit_stack). Use one."
 fi
-if [[ "$has_stack" == false && "$takes_stack" == true ]]; then
-  # Insert before any `--`, so the flag isn't read as a positional argument.
-  args=("${args[@]:0:end}" --stack "${STACK:-dev}" "${args[@]:end}")
+if [[ "$takes_stack" == true ]]; then
+  # Put the default right after the command and any subcommand, before the
+  # user's arguments. Pulumi uses the last stack flag, so an explicit one in any
+  # form, including bundled short flags such as -ysdisposable, wins.
+  head=1
+  case "$cmd" in
+    stack | state | config) [[ -n "$sub" ]] && head=2 ;;
+  esac
+  args=("${args[@]:0:head}" --stack "${STACK:-dev}" "${args[@]:head}")
 fi
 
 if [[ "${PULUMI_CONFIG_PASSPHRASE:-}" == op://* ]]; then
