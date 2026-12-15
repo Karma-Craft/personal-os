@@ -45,11 +45,14 @@ preview first.
 From the repo root, inside `devenv shell`:
 
 ```sh
-moon run obsidian-sync:install   # npm ci; the other tasks run it first
 moon run obsidian-sync:preview   # read-only diff against the live stack
 moon run obsidian-sync:up        # shows the preview, then asks before applying
 moon run obsidian-sync:outputs   # every stack output, secrets included
 ```
+
+Moon installs `node_modules` before any task when it is missing or the
+lockfile changed (`npm install` locally, `npm ci` in CI), through the
+JavaScript toolchain in `.moon/toolchains.yml`.
 
 The cloud tasks (`preview`, `up`, `outputs`) target the `dev` stack and never
 run in CI. `up` is interactive: answer Pulumi's prompt in the terminal.
@@ -113,5 +116,5 @@ Never change `namePrefix` on `dev`: that would replace the protected bucket.
 moon run obsidian-sync:typecheck
 ```
 
-This runs `npm ci` if needed, then `tsc --noEmit`, and touches no cloud
-resources.
+Moon installs `node_modules` if needed, then runs `tsc --noEmit`. It touches
+no cloud resources.

@@ -3,25 +3,17 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 project:
   name: obsidian-sync
 
+# Moon's JavaScript toolchain (.moon/toolchains.yml) installs node_modules
+# before any task here: `npm install` locally, `npm ci` in CI, and again
+# whenever node_modules is missing or the lockfile changes.
 tasks:
-  install:
-    command: 'npm ci'
-    inputs:
-      - 'package.json'
-      - 'package-lock.json'
-    options:
-      cache: local
   typecheck:
     command: 'npm run typecheck'
-    deps:
-      - 'install'
 
   # Cloud tasks read or change live AWS, so they never run in CI. 1Password
   # resolves the stack passphrase for this one command; it is never stored.
   preview:
     command: 'op run -- pulumi preview --stack dev'
-    deps:
-      - 'install'
     env:
       PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
     options:
@@ -30,8 +22,6 @@ tasks:
   # An Operation: Pulumi shows the preview and asks before applying.
   up:
     command: 'op run -- pulumi up --stack dev'
-    deps:
-      - 'install'
     env:
       PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
     options:
