@@ -23,6 +23,12 @@ export interface MockStackOptions {
   /** The stack whose committed config the program runs with, such as `dev`. */
   stack: string;
   /**
+   * Config merged over the committed files, by full (`aws:region`) or bare
+   * (`namePrefix`, namespaced with the project name) key. Set a value here
+   * to replace a `secure:` value, which the helper cannot decrypt.
+   */
+  config?: Record<string, string>;
+  /**
    * Provider-computed values by resource type, such as an ARN. They are
    * merged over the resource's inputs. Other types echo their inputs.
    */
@@ -52,12 +58,22 @@ export interface MockedStack<T> {
  * through `load` and waits until it has registered every resource. Lookups
  * are then synchronous, so a missing resource fails at once instead of
  * waiting for the test timeout.
+ *
+ * A program registers its resources when its module first loads, and Vitest
+ * caches modules per test file. Before each extra run in the same file, such
+ * as with other `config`, call `vi.resetModules()` so `load` imports the
+ * program afresh; otherwise it returns the cached module and registers
+ * nothing.
  */
 export async function runMockedStack<T>(
   options: MockStackOptions,
   load: () => Promise<T>,
 ): Promise<MockedStack<T>> {
-  const { project, config } = readStackConfig(options.projectDir, options.stack);
+  const { project, config } = readStackConfig(
+    options.projectDir,
+    options.stack,
+    options.config ?? {},
+  );
   const registered: RegisteredResource[] = [];
 
   await pulumi.runtime.setMocks(
@@ -108,21 +124,36 @@ export function outputValue<T>(output: pulumi.Output<T>): Promise<T> {
   return new Promise((resolve) => output.apply(resolve));
 }
 
+/**
+ * Splits a registered input into its secretness and plain value. Pulumi
+ * marks a whole input secret when any value nested in it is, so a secret
+ * field makes its enclosing top-level input secret.
+ */
+export function secretInput(input: unknown): { secret: boolean; value: any } {
+  const secret = pulumi.runtime.isRpcSecret(input);
+  return { secret, value: secret ? pulumi.runtime.unwrapRpcSecret(input) : input };
+}
+
 // Merges project config from Pulumi.yaml with the stack's own config, the way
-// the Pulumi CLI does, and namespaces bare keys with the project name.
-function readStackConfig(projectDir: string, stack: string) {
+// the Pulumi CLI does, then the test's overrides. Bare keys are namespaced
+// with the project name.
+function readStackConfig(projectDir: string, stack: string, overrides: Record<string, string>) {
   const readYaml = (file: string) => parse(readFileSync(path.join(projectDir, file), "utf8")) ?? {};
   const projectFile = readYaml("Pulumi.yaml");
   const stackFile = readYaml(`Pulumi.${stack}.yaml`);
   const project: string = projectFile.name;
+  const fullKey = (key: string) => (key.includes(":") ? key : `${project}:${key}`);
 
   const config: Record<string, string> = {};
+  // Secret or structured values the helper can't use unless a test overrides them.
+  const unusable = new Set<string>();
   const entries = [
     ...Object.entries(projectFile.config ?? {}),
     ...Object.entries(stackFile.config ?? {}),
   ];
   for (const [rawKey, rawValue] of entries) {
-    const key = rawKey.includes(":") ? rawKey : `${project}:${rawKey}`;
+    const key = fullKey(rawKey);
+    unusable.delete(key);
     if (rawValue === null || typeof rawValue !== "object") {
       config[key] = String(rawValue);
       continue;
@@ -130,9 +161,21 @@ function readStackConfig(projectDir: string, stack: string) {
     // Project config may also be `{ value }`, or a `{ type, default }` declaration.
     const value = (rawValue as Inputs).value ?? (rawValue as Inputs).default;
     if ("secure" in rawValue || (value !== undefined && typeof value === "object")) {
-      throw new Error(`config ${key} is secret or structured; mock it with a plain test value`);
+      delete config[key];
+      unusable.add(key);
+    } else if (value !== undefined) {
+      config[key] = String(value);
     }
-    if (value !== undefined) config[key] = String(value);
+  }
+  for (const [rawKey, value] of Object.entries(overrides)) {
+    const key = fullKey(rawKey);
+    unusable.delete(key);
+    config[key] = value;
+  }
+  if (unusable.size > 0) {
+    throw new Error(
+      `config ${[...unusable].join(", ")} is secret or structured; set a plain test value with the \`config\` option`,
+    );
   }
   return { project, config };
 }
