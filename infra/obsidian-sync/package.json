@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@1password/pulumi-onepassword": "1.2.1",
     "@pulumi/aws": "7.56.0",
     "@pulumi/pulumi": "3.280.0"
   },

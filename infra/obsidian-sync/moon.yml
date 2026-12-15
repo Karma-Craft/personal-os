@@ -4,13 +4,12 @@ project:
   name: obsidian-sync
 
 tasks:
-  # Every other task depends on this, so a fresh clone needs no manual
-  # `npm ci`. npm writes node_modules/.package-lock.json last, so it is newer
-  # than both manifests only after a complete install of the current lockfile;
-  # a missing or stale node_modules reinstalls. Moon's output cache can't do
-  # this: its archives turn node_modules/.bin symlinks into broken copies.
+  # Every other Check depends on this, so a fresh clone needs no manual
+  # `npm ci`. The script runs `npm ci` only when node_modules is missing or
+  # older than package.json or package-lock.json. Moon's output cache can't
+  # do this: its archives turn node_modules/.bin symlinks into broken copies.
   install:
-    script: '[ node_modules/.package-lock.json -nt package-lock.json ] && [ node_modules/.package-lock.json -nt package.json ] || npm ci --no-audit --no-fund'
+    command: '$workspaceRoot/scripts/npm-install-if-stale.sh .'
     options:
       cache: false
   format:
@@ -34,33 +33,25 @@ tasks:
     options:
       cache: false
 
-  # Cloud tasks read or change live AWS, so they never run in CI. 1Password
-  # resolves the stack passphrase for this one command; it is never stored.
+  # Cloud tasks read or change live AWS and 1Password, so they never run in
+  # CI. scripts/pulumi installs node_modules if stale, resolves the stack
+  # passphrase from 1Password for the one command and targets $STACK
+  # (default dev). Arguments after `--` pass through to Pulumi.
   preview:
-    command: 'op run -- pulumi preview --stack dev'
-    deps:
-      - 'install'
-    env:
-      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    command: 'scripts/pulumi preview'
     options:
       cache: false
       runInCI: false
   # An Operation: Pulumi shows the preview and asks before applying.
   up:
-    command: 'op run -- pulumi up --stack dev'
-    deps:
-      - 'install'
-    env:
-      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    command: 'scripts/pulumi up'
     options:
       cache: false
       interactive: true
       runInCI: false
-  # Prints every output, secrets included, for LiveSync's settings.
+  # Non-secret outputs only. The access key's secret lives in 1Password.
   outputs:
-    command: 'op run -- pulumi stack output --show-secrets --stack dev'
-    env:
-      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    command: 'scripts/pulumi stack output'
     options:
       cache: false
       runInCI: false

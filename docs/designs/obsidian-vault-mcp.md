@@ -105,8 +105,9 @@ secrets: the server needs none. The first slice, lexical path validation, is
 
 ### Modes
 
-- **Local desktop (stage 2).** Reads the local Obsidian vault folder. Obsidian
-  may change files during a read; stale cursors report it.
+- **Local desktop (stage 2).** Reads a local synthetic vault folder; the Real
+  vault waits for MIT-86 and MIT-87. Obsidian may change files during a read;
+  stale cursors report it.
 - **Remote host (stage 3).** Reads the mirror that the LiveSync CLI maintains.
   It is the only mode that will ever offer edit tools.
 
@@ -239,8 +240,8 @@ Rules:
   (LiveSync user), and how it authenticates callers.
 - **Host key:** whether the remote host gets its own access key, and when to
   move to per-device keys scoped to a prefix.
-- **Backups:** whether an independent backup and a restore test are required
-  before stage 3 (MIT-86), and how to keep the plain-file copy.
+- **Backups:** how to keep the plain-file copy, and whether a restore test is
+  required before stage 3. MIT-158's plain-file backup step sets up the copy.
 - **Obsidian's own MCP:** Obsidian's roadmap lists MCP support. Whether to slow
   stage 3+ work until its details are public.
 

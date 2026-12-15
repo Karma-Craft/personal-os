@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Runs the Pulumi CLI for this project with the stack passphrase from
+# 1Password. The passphrase exists only in this one process's environment.
+#
+#   scripts/pulumi preview                # targets the dev stack
+#   STACK=disposable scripts/pulumi up    # or another stack
+#   scripts/pulumi up --stack disposable  # an explicit --stack wins
+set -euo pipefail
+
+passphrase_ref='op://Cloud Services/pulumi-passphrase-personal-os/password'
+
+if [[ "${PULUMI_CONFIG_PASSPHRASE:-}" == op://* ]]; then
+  echo "error: PULUMI_CONFIG_PASSPHRASE is set to an op:// reference in your shell." >&2
+  echo "Unset it (unset PULUMI_CONFIG_PASSPHRASE); this script resolves the passphrase itself." >&2
+  exit 64
+fi
+
+if ! command -v op >/dev/null 2>&1; then
+  echo "error: the 1Password CLI (op) is not on PATH." >&2
+  exit 69
+fi
+
+# A cheap call that also proves access to the vault the passphrase lives in.
+# It works with the desktop-app integration, which may prompt to unlock.
+if ! op vault get 'Cloud Services' --format json >/dev/null 2>&1; then
+  echo "error: sign in to 1Password: unlock the desktop app (with CLI integration on)" >&2
+  echo "or run 'op signin', then try again. The 'Cloud Services' vault must be readable." >&2
+  exit 77
+fi
+
+args=("$@")
+has_stack=false
+for arg in "${args[@]}"; do
+  case "$arg" in
+    -s | --stack | --stack=*) has_stack=true ;;
+  esac
+done
+if [[ "$has_stack" == false ]]; then
+  args+=(--stack "${STACK:-dev}")
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# Pulumi runs index.ts, so node_modules must be current. npm's output goes to
+# stderr to keep stdout clean for commands such as `stack output --json`.
+../../scripts/npm-install-if-stale.sh . >&2
+export PULUMI_CONFIG_PASSPHRASE="$passphrase_ref"
+# op run's output masking hides the terminal from Pulumi, which then refuses
+# to prompt before `up`. Pulumi never prints the passphrase, and the stack's
+# outputs hold no secrets, so masking adds nothing here.
+exec op run --no-masking -- pulumi "${args[@]}"
