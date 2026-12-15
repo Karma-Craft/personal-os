@@ -179,9 +179,27 @@ The host provides:
 - encrypted storage;
 - OpenCode `mcp` configuration in which projects register stdio servers.
 
-The [vault MCP project](obsidian-vault-mcp.md) owns its server binary, the LiveSync CLI service, its S3 bucket and IAM, the content of its secrets and its own gates. Neither project's gates block the other's, except that the vault project's remote-deployment milestones (M4–M6 in deployment mode (a)) need the host to exist.
+The [vault MCP project](obsidian-vault-mcp.md) owns its server binary, the LiveSync CLI service, its S3 bucket and IAM user (live in `us-east-2`, managed by [`infra/obsidian-sync`](../../infra/obsidian-sync/README.md)), the content of its secrets and its own gates. Neither project's gates block the other's, except that the vault project's remote stages (3, remote read-only MCP, and 4, edits) need the host to exist.
 
-The OpenCode service user has a full shell. A project that needs a boundary against it, such as the vault project's CLI user, runs as a separate Unix user; the host provides the user, and the project specifies and verifies the boundary.
+The OpenCode service user has a full shell. A project that needs a boundary against it, such as the vault project's LiveSync user, runs as a separate Unix user; the host provides the user, and the project specifies and verifies the boundary.
+
+```mermaid
+flowchart LR
+  Owner["Owner devices on the tailnet"] -->|Tailscale| Svc
+  subgraph EC2["EC2 instance, us-east-1"]
+    subgraph OcUser["OpenCode Unix user"]
+      Svc["OpenCode service"] -->|stdio| Server["Vault MCP server"]
+    end
+    subgraph CliUser["LiveSync Unix user"]
+      CLI["LiveSync CLI + database"]
+      Keys["S3 key + passphrase"]
+    end
+    Mirror[("Read-only mirror")]
+    CLI -->|writes| Mirror
+    Server -->|reads| Mirror
+  end
+  CLI <-->|"sync, egress only"| Bucket[("Vault S3 bucket, us-east-2")]
+```
 
 ## Decisions
 

@@ -1,281 +1,240 @@
-# Obsidian MCP server — implementation design
+# Obsidian vault sync and MCP server
 
-> **Unsigned snapshot, not approval or evidence of readiness.** This export derives from a clean implementation snapshot which cites a signed design and ADRs. Historical Remargin review threads and complete signed sources are not included in this export. Later user decisions may supersede those sources; this export does not establish exact authoritative history or change the signed realm. The snapshot records the user's Rust and Pulumi decisions. Hosting and operational choices are provisional and unverified unless stated otherwise. No product, deployment, provider, client or safety gate is established by this document. No AWS change, purchase, real-vault access or deployment is authorized here.
+The owner's **Vault** syncs across a Mac, a Linux desktop and an iPhone with
+[Self-hosted LiveSync](https://github.com/vrtmrz/obsidian-livesync) in Object
+Storage mode, against an S3 bucket the owner controls
+([ADR-0001](../adr/0001-sync-the-vault-with-livesync-over-s3.md)). On top of that
+sync, a Rust MCP server lets OpenCode list, read and search notes. It runs over
+stdio only and never writes vault files
+([ADR-0003](../adr/0003-vault-mcp-server-is-stdio-only.md),
+[ADR-0006](../adr/0006-build-the-vault-mcp-server-in-rust.md)). It runs locally on
+a desktop first, then on the [OpenCode remote host](opencode-remote-host.md)
+against a read-only **Mirror** that the LiveSync CLI keeps current. Edits come
+later, and only through one serialized LiveSync CLI writer after per-edit owner
+approval ([ADR-0002](../adr/0002-vault-edits-go-through-the-livesync-cli.md)).
 
-> **Sync supersession (owner decisions, 2026-12-04).** The owner cancelled Obsidian Sync. Vault sync across macOS, iOS and Linux now uses the community plugin [Self-hosted LiveSync](https://github.com/vrtmrz/obsidian-livesync) in Object Storage mode against an owner-controlled Amazon S3 bucket, and the MCP edit path is "Approach A: edit via the LiveSync database" using the official LiveSync CLI. These decisions supersede the Obsidian Sync and Headless Sync assumptions in the earlier snapshot, including the one-month Sync history risk acceptance, which is now void. Nothing about LiveSync, its CLI or S3 behavior has been tested; every statement about them below is unverified unless stated otherwise.
-
-> **Project split (owner decisions, 2026-12-04).** The vault MCP server and the always-on remote OpenCode host are two separate projects with independent work streams. This document covers the vault MCP server only; the host is specified in the [OpenCode remote host design](opencode-remote-host.md). The server is a stdio MCP server launched by OpenCode; there is no Streamable HTTP transport, no public MCP endpoint and no public edge. Access to the host is only through the owner's Tailscale tailnet, which the host project owns. The former Caddy/TLS proxy, port 443 exposure, Cognito/OAuth identity, client registration rules, public-host provisioning, domain and all-in host budget are removed from this design.
-
-## Outcome and boundaries
-
-The planned Rust Model Context Protocol (MCP) server serves one owner and one vault. It is an independently runnable app inside the Personal OS monorepo, not a separate repository or part of `nix-config`. The first slice, lexical path validation, exists as [`apps/vault-access`](../../apps/vault-access/README.md); where the MCP server itself lives is not established here. This snapshot does not require or authorize implementation now. The owner has one remote vault, synced by Self-hosted LiveSync through an S3 bucket, not an assumed second test vault. OpenCode starts the server over stdio from its `mcp` configuration on whichever machine runs OpenCode. A failed gate leaves the system at the last passed milestone.
-
-| Stage | Delivery | Data and authority |
-|---|---|---|
-| M1 · MIT-38 | Rust stdio server: list, read, search on the filesystem backend | Synthetic, local, read-only |
-| M2 · MIT-67 (re-scope pending) | LiveSync CLI sync and read-only mirror; server reads the mirror | Local fakes first, then a disposable S3 prefix with synthetic data, as an owner-approved Operation; read-only |
-| M3 · MIT-67 (re-scope pending) | Create-only edit path through the serialized CLI writer | Synthetic local edits and fakes first, then the disposable prefix, as an owner-approved Operation |
-| M4 · MIT-67 (re-scope pending) | Real vault, read-only | Narrow read-only test, explicit owner Operation, only after all applicable gates |
-| M5 · MIT-67 (re-scope pending) | Real-vault create-only edits | Separately approved limited write test, then per-edit approved creates if all gates pass |
-| M6 · MIT-67 (re-scope pending) | Real-vault replace and append | Only after the conflict rehearsal (G5) passes and the owner approves |
-
-**Open items:** MIT-28 was canceled on 2026-12-07; the host is now MIT-105 in the "OpenCode remote host" Linear project. MIT-67's scope predates the stdio and LiveSync CLI design and needs owner re-scoping against M2–M6 above; the milestone labels here do not create or change tickets.
-
-A **Check** uses disposable data; an **Operation** is explicitly invoked on live systems or real data. There is no high availability, multi-user support, Windows support, MCP resources, frontmatter parsing, deletion, rename or attachment editing. All regular files can be listed; reading is UTF-8 text only. Search is plain text, not user-supplied regular expressions. Real-vault reads and M5/M6 writes are blocked pending the independent containment review and applicable gates; M1 accepts residual macOS concurrent-mutation risk only on synthetic data.
-
-### Deployment modes
-
-- **(a) Remote host via the LiveSync CLI (primary).** On the [OpenCode remote host](opencode-remote-host.md), a LiveSync CLI service keeps a local LiveSync database and a read-only mirror directory; the stdio server reads the mirror. Edits are possible only in this mode, through the serialized CLI writer.
-- **(b) Local desktop, read-only.** Local OpenCode on macOS or Linux may run the same stdio server read-only directly against the local Obsidian vault folder, using the M1 filesystem backend. No edit tools are exposed. Against the real vault this is still a real-vault read, so it needs the same containment review, AC12 and owner-invoked Operation as M4, but not the LiveSync CLI gates. Obsidian may modify files while the server reads them; cursors report stale files, but concurrent-mutation behavior on a real vault is unverified.
-
-### Vault sync foundation (prerequisite, outside the MCP server)
-
-The LiveSync S3 bucket serves all the owner's devices whether or not the MCP server exists. Until the owner decides otherwise, this design records it here as a prerequisite: an owner-controlled bucket in the provisional region `us-east-1`, a `livesync/` prefix, bucket versioning (optionally Object Lock), per-device IAM keys scoped to that prefix, one LiveSync E2E passphrase stored durably outside any host, pinned plugin versions on every device, and the recommended plain-file copy described below. Creating or changing the bucket, keys or device settings is an Operation that needs an owner-approved cost estimate (G1). Infrastructure for the bucket and IAM uses Pulumi; its language and state backend are undecided. Disposable prefixes or buckets for M2/M3 rehearsals use separate keys and a separate passphrase and never touch `livesync/`.
-
-### Rejected alternative: Obsidian CLI on the headless host
-
-The Obsidian CLI was considered as the edit path and rejected. Per Obsidian's help documentation (reviewed 2026-12-04, not tested), the CLI requires the Obsidian desktop app to be running, and Obsidian Headless requires Obsidian Sync, which the owner cancelled. Running the desktop app under a virtual display such as Xvfb on the host is possible in principle but unsupported and fragile, so it is also rejected.
-
-### Single-vault test sequence and unresolved gates
-
-Run local generated synthetic filesystem, crash, conflict and sync-fake tests first; fakes do not establish actual LiveSync or S3 behavior. **Former owner risk acceptance — void:** the earlier acceptance of relying on one month of Obsidian Sync version history no longer holds because Obsidian Sync was cancelled. No replacement risk acceptance has been made. **Proposed, unverified recovery posture:** S3 bucket versioning on the LiveSync data (optionally Object Lock, with noncurrent-version expiry of 30–90 days), plus a recommended independent plain-file copy of the vault, for example a desktop timer running `aws s3 sync` to a separate `plain/` prefix. The plain copy matters because the LiveSync bucket data is encrypted, chunked journals that only LiveSync, with the end-to-end (E2E) passphrase, can reconstruct. Bucket versioning is not an independently restorable backup and must not be assumed to cover passphrase loss, bucket or account loss, or compromised credentials. Whether backup or restore testing is a go-live condition is an open owner decision (see MIT-86 below).
-
-Independently gate containment and race safety, approval, security/secrets/logging, and operational controls including LiveSync mutation prevention, monitoring and rollback. The initial explicitly owner-invoked real-vault Operation is narrowly scoped MCP read-only, using a designated folder of invented notes; that folder is **not** a security isolation boundary and does not prevent LiveSync from affecting the rest of the vault. Do not connect unless an independently reviewed enforced boundary prevents unintended remote mutations, including setup, restart and cutover. If isolation or any applicable control cannot be established, stop.
-
-After recording the read-only results, and only after every relevant write, conflict, containment, approval, security and operational control passes, request a **separate explicit human approval** for a defined limited real-vault write test: exact invented-note path, edit bytes, client, duration, expected result, observation, stop and rollback plan. Approval of planning or reading is not approval of this test. Per-edit approval remains mandatory. No test guarantees catastrophic or conflict safety.
-
-**Why a disposable remote vault was proposed:** a real sync connection can upload, delete or conflict outside the invented-note folder, including during restart or host replacement; isolated provider data reduces the blast radius while testing actual behavior that fakes cannot establish. The 14-day trial and specific two-device, interrupted-upload and replacement rehearsals are proposed evidence methods, not safety properties themselves. With LiveSync over S3, a disposable remote test vault now appears feasible cheaply: a separate S3 prefix or bucket, separate IAM keys and a separate E2E passphrase, used by disposable LiveSync devices and a disposable CLI database. This feasibility is unverified, and any such rehearsal remains a gated Operation requiring explicit owner approval; it does not by itself resolve the existing requirements. Local fakes alone do not establish actual LiveSync behavior. The specific existing requirements remain unresolved and affected rollout blocked until the owner approves a safe, evidence-backed resolution; no safeguard is automatically waived. A real-vault test is not disposable and requires separate authorization and all applicable protections.
+Statements about LiveSync, its CLI and OpenCode's MCP and permission behavior
+come from their docs and issue trackers, reviewed 2026-12-04. They are untested
+unless this doc says otherwise.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  OC[OpenCode on remote host] -->|stdio| Adapter[Rust MCP server, OpenCode user]
-  Adapter --> Vault[Vault Access: list / read / search]
-  Vault -->|read only| Mirror[(Read-only mirror directory)]
-  Adapter -->|propose edit| Approval[Edit approval and journal]
-  Owner[Owner] -.->|approval channel: open decision| Approval
-  Approval --> Writer[Serialized CLI writer service, CLI user, one lock]
-  Writer -->|sync / cat / put / sync| CLI[LiveSync CLI]
-  CLI --> DB[(Local LiveSync database)]
+  subgraph Devices["Owner devices"]
+    Mac["Mac: Obsidian + LiveSync"]
+    Linux["Linux desktop: Obsidian + LiveSync"]
+    Phone["iPhone: Obsidian + LiveSync"]
+  end
+  Bucket[("S3 bucket, us-east-2: encrypted LiveSync data")]
+  Mac <--> Bucket
+  Linux <--> Bucket
+  Phone <--> Bucket
+
+  subgraph Host["Remote host (stage 3+)"]
+    subgraph CliUser["LiveSync Unix user"]
+      CLI["LiveSync CLI + local database"]
+    end
+    Mirror[("Read-only mirror: plain files")]
+    subgraph OcUser["OpenCode Unix user"]
+      OC["OpenCode"] -->|stdio| Server["Vault MCP server"]
+    end
+  end
+  Bucket <-->|sync| CLI
   CLI -->|mirror| Mirror
-  DB <-->|sync| Remote[Amazon S3: livesync/ prefix]
-  Remote -.-> Versions[S3 versioning, optional Object Lock]
-  Desktop[Owner desktop vault] -.->|recommended aws s3 sync| Plain[Separate plain/ copy]
-  LocalOC[Local OpenCode, desktop] -->|stdio, read-only mode b| LocalServer[Same server, filesystem backend]
-  LocalServer -->|read only| LocalVault[(Local Obsidian vault folder)]
+  Server -->|reads| Mirror
+
+  subgraph Desktop["Local desktop (stage 2)"]
+    LocalOC["Local OpenCode"] -->|stdio| LocalServer["Vault MCP server"]
+    LocalServer -->|reads| LocalVault[("Local vault folder")]
+  end
 ```
 
-**Why these seams:** Vault Access owns all filesystem reads and exposure rules over the read-only mirror directory (or, in mode (b), the local vault folder); the existing list/read/search contracts operate on that directory unchanged, and the MCP server never writes into it. The shallow MCP adapter owns transport-specific result budgets and error mapping. Approval owns decisions and hands approved edits to a single serialized CLI writer, which holds one lock across the whole LiveSync CLI sequence; no MCP process writes vault files directly. The former Sync supervisor stop/resume concept existed only to pause a filesystem writer and is replaced by that lock. Tests use real temporary filesystems, not a filesystem mock. Because OpenCode launches the stdio server, the server runs as the OpenCode service user, which also has OpenCode's shell. The LiveSync CLI, the writer and the approval state therefore run as a separate Unix user in a long-running service on the host; the stdio server reaches it through a local interface whose form is undecided. Nothing the OpenCode user can run may write to the mirror, the CLI database, CLI state, approval state or secrets. Infrastructure for the S3 bucket and IAM uses Pulumi; its language and state backend are undecided. Node 22.22+ is needed for the LiveSync CLI (per its README; unverified), supplied by the host project. Rust descriptor-relative operations are useful but do **not** prove containment or writer exclusion (source Remargin ADRs 0001, 0004–0006, not `docs/adr`).
+## Stages
 
-**LiveSync CLI (unverified, per its README):** the official CLI lives in `src/apps/cli` of the LiveSync repository, shares the plugin's core and supports Object Storage. It keeps a local PouchDB database directory. Relevant commands: `sync` (one replication cycle), `ls`, `cat <path>`, `put <path>` (stdin to a database path), `pull`, `push`, `mirror <vault-dir>` (bidirectional database↔directory) and the destructive `fetch --force` and `rebuild --force`. **Automation must never run `fetch --force` or `rebuild --force`.** Sync is not real-time: Object Storage mode supports manual, periodic or event-triggered sync only; real-time mode needs CouchDB, which this design does not use.
+Linear project P-MIT-9. Each stage starts only when the previous one works.
 
-### Interface with the remote host project
+| Stage | Linear | What it delivers | Vault access |
+|---|---|---|---|
+| 1. Vault sync | MIT-158 | LiveSync on every device against the S3 bucket. Obsidian Sync is cancelled. | Devices only |
+| 2. Local read-only MCP | MIT-38 | The stdio server on a desktop, reading the local vault folder. | Read-only |
+| 3. Remote read-only MCP | MIT-67 | The LiveSync CLI on the remote host keeps a read-only mirror; the server reads it. | Read-only |
+| 4. Edits (later) | MIT-83 | Owner-approved edits through one serialized LiveSync CLI writer. | Create first, then replace and append |
 
-The [OpenCode remote host](opencode-remote-host.md) project provides: an always-on Linux host reachable only over the owner's tailnet; Node.js 22.22+ (for the LiveSync CLI, per its README, unverified); separate Unix users for project services; a secret-delivery mechanism that can deliver a secret to one service user without exposing it in the repo, user data, command lines or logs; systemd units for project services; encrypted storage; and OpenCode `mcp` configuration in which projects register stdio servers. The vault MCP project owns its server binary, the LiveSync CLI service, its S3 bucket and IAM, the content of its secrets and its own gates. Neither project's gates block the other, except that the vault MCP project's remote-deployment milestones (M4–M6 in deployment mode (a)) need the host to exist.
+Any access to the **Real vault**, including a read, is an **Operation**: the
+owner starts it explicitly. Rehearse stages 3 and 4 on a **Disposable vault**
+first, with its own bucket or prefix, keys and passphrase. Until the remote host
+exists, stages 1 and 2 run on the owner's own machines
+([ADR-0004](../adr/0004-vault-mcp-and-remote-host-are-separate-projects.md)).
 
-Until the host exists, M1–M3 can run on any local macOS or Linux machine; M2/M3 rehearsals against a disposable prefix are still owner-approved Operations.
+## Sync setup
 
-## Rust contracts and local data flow
+Live since 2026-12-14, created by [`infra/obsidian-sync`](../../infra/obsidian-sync/README.md)
+with Pulumi in TypeScript ([ADR-0011](../adr/0011-manage-infrastructure-with-pulumi-in-typescript.md)):
 
-Illustrative domain interfaces, not a claim that types or APIs exist:
+- **Bucket** `obsidian-sync-786875389117-us-east-2-an` in `us-east-2`. The
+  account's service control policy only allows account-regional bucket names in
+  that region. Versioned, public access blocked, and protected from
+  `pulumi destroy`.
+- **CORS** for `app://obsidian.md`, `capacitor://localhost` and
+  `http://localhost`, so desktop and mobile Obsidian can call S3.
+- **IAM user** `obsidian-sync` with one inline policy: list the bucket, and get,
+  put and delete its objects. It covers the whole bucket, not a prefix. One
+  access key, shared by the devices for now.
+- **Pulumi state** in `pulumi-state-786875389117-us-east-2-an`.
 
-```rust
-trait VaultAccess {
-    fn list(&self, dir: VaultPath, cursor: Option<Cursor>, limit: usize)
-        -> Result<ListPage, VaultError>;
-    fn read(&self, path: VaultPath, cursor: Option<Cursor>, max_bytes: usize)
-        -> Result<ReadWindow, VaultError>;
-    fn search(&self, dir: VaultPath, query: Query, cursor: Option<Cursor>, limit: usize)
-        -> Result<SearchPage, VaultError>;
-}
-// M3+, one process under one lock; drives the LiveSync CLI, never vault files.
-trait EditApplier {
-    fn apply(&self, edit: &Edit) -> Result<AppliedLocal, ApplyError>;
-}
-trait EditApproval {
-    fn propose(&self, edit: Edit) -> Result<EditId, EditError>;
-    fn approve(&self, id: EditId, owner: Owner) -> Result<(), EditError>;
-    fn reject(&self, id: EditId, owner: Owner) -> Result<(), EditError>;
-    fn status(&self, id: EditId) -> Result<EditState, EditError>;
-}
-```
+The bucket holds encrypted, chunked LiveSync journals, not plain notes. Only
+LiveSync with the end-to-end passphrase can restore them. Keep the passphrase in
+1Password, outside every device and host. Pin the LiveSync plugin version on
+every device.
 
-Validated values include `VaultPath`, `Cursor`, `Query`, `Edit` and closed `VaultError`/`EditError`/`ApplyError` types. Root is injected; read calls are independent and parallel-safe; apply is serialized. The entrypoint opens the configured root (mirror or local vault folder) and serves stdio only. Only Vault Access opens files under the root, read-only; only the edit applier invokes the LiveSync CLI.
+## MCP server
 
-| MCP tool | Arguments | Contract |
+A Rust app in this repo, built with `rmcp`. OpenCode starts it from its `mcp`
+configuration (`type: "local"`, a `command` array). That configuration holds no
+secrets: the server needs none. The first slice, lexical path validation, is
+[`apps/vault-access`](../../apps/vault-access/README.md).
+
+### Modes
+
+- **Local desktop (stage 2).** Reads the local Obsidian vault folder. Obsidian
+  may change files during a read; stale cursors report it.
+- **Remote host (stage 3).** Reads the mirror that the LiveSync CLI maintains.
+  It is the only mode that will ever offer edit tools.
+
+### Tools
+
+| Tool | Arguments | Returns |
 |---|---|---|
-| `list_files` | `dir?`, `cursor?`, `limit?` 1–1000, default 200 | Exposed paths in segment-wise byte order; JSON-quoted one per text line; structured paths and optional cursor. |
-| `read_file` | `path`, `cursor?`, `max_bytes?` | Positional, UTF-8-boundary-safe window; text plus cursor trailer; metadata includes path and byte counts, not a duplicate content copy. Invalid window returns `E_NOT_UTF8`. |
-| `search_files` | `query` 1–256 characters, `dir?`, `cursor?`, `limit?` 1–100, default 20 | Literal Unicode simple-case-folded filename/path and content search; filename hits include exposed binary files by name/path only; content hits include JSON-quoted path/snippet, line and column. Ordered hits, scan counts, completeness and cursor remain bounded. |
+| `list_files` | `dir?`, `cursor?`, `limit?` (1–1000, default 200) | Exposed paths in byte order, one JSON-quoted path per line, and a cursor. |
+| `read_file` | `path`, `cursor?`, `max_bytes?` | A UTF-8-safe window of a text file, and a cursor. |
+| `search_files` | `query` (1–256 chars), `dir?`, `cursor?`, `limit?` (1–100, default 20) | Literal, case-folded matches on paths and text content, with line, column and a snippet of at most 160 characters. |
 
-Text ends in `-- next_cursor: "<cursor>"` or `-- end`; search also reports completeness. No `outputSchema`. Read tools advertise read-only hints, but tests enforce no mutation. The adapter validates types, required fields, unknown keys and bounds itself; schemas alone are insufficient. It measures the **serialized** result: 32 KiB default, 256 KiB hard cap with explicit `max_bytes`; JSON escaping and metadata count. Read metadata advertises `anthropic/maxResultSizeChars = 262144`. Named walk/scan budgets, search per-file cap and memory bound are selected by measurement during M1, not assumed.
+Rules the server enforces:
 
-Paths are vault-relative and byte-exact against on-disk directory entries, even on case-insensitive filesystems. Reject absolute paths, NUL, empty/`.`/`..` segments, paths over 1,024 bytes or 64 segments, hidden on-disk dot segments, symlinks, special files and regular files with link count other than one. Only an exact `..` component is traversal; `..notes` is an ordinary name and must not be rejected as traversal. It still fails the separate leading-dot exposure rule when present on disk, so `..notes/a.md` is not exposed. Listing, reading, searching and applying share this exposure rule. Enumerate from opened directory handles with no-follow checks; moved held directories remain an **unresolved** boundary. Hidden, missing, escaped, symlinked and otherwise unexposed targets share `E_NOT_FOUND` without host paths or existence clues.
+- **Read-only.** No create, delete, rename, attachment editing, frontmatter
+  parsing or MCP resources. Read tools advertise read-only hints; tests prove no
+  mutation.
+- **Paths** are vault-relative and match on-disk names byte for byte. Reject
+  absolute paths, NUL, empty, `.` and `..` components, hidden (dot) entries,
+  symlinks, special files, hard-linked files, and paths over 1,024 bytes or 64
+  components. `..notes` is not traversal, but it is hidden. Unexposed targets
+  return the same `E_NOT_FOUND` as missing ones.
+- **Search** is literal text, never a user-supplied regex. Path hits may include
+  binary files by name; content search covers UTF-8 text only.
+- **Budgets.** Results are measured after serialization: 32 KiB by default,
+  256 KiB at most. Walk, scan and memory limits are set by measurement in
+  stage 2. A page that hits a budget returns `complete: false` and a cursor.
+- **Cursors** are opaque and unsigned. They bind the path, offset and a file
+  fingerprint, so a changed file returns `E_CURSOR_STALE`.
+- **Errors** are MCP tool errors, at most 1,024 characters, with a correlation
+  `ref`. stdout carries protocol messages only. Logs never contain note content,
+  raw paths, queries or snippets.
 
-Cursors are opaque, unsigned base64url, not secrets. Read cursors bind path, byte offset and truncated SHA-256 fingerprint of device, inode, size and modification time; search cursors also bind directory, query fingerprint and position; list cursors bind directory and last sort key. Decode and type-check, run the same path guard as a direct request, then compare fingerprints and UTF-8 offsets. Changed files produce `E_CURSOR_STALE`; mismatch, malformed and invalid offsets have distinct codes. Fingerprints reduce disclosure but are guessable.
+Descriptor-relative file operations in Rust help with containment but don't
+prove it. Containment needs its own review before the server reads the Real
+vault.
 
-Search escapes literal input before using the proposed linear-time Rust `regex` implementation; verify the library and an independent Unicode folding reference in M1. Filename/path matching includes exposed regular files regardless of binary content, returning names/paths only for filename hits, never binary bytes or snippets. Content search scans supported valid UTF-8 files only, skips oversized and non-UTF-8 files and reports counts. Both modes obey exposure, containment, pagination, serialized-result and walk/scan bounds; cap files, bytes and elapsed time even inside large files. A page that reaches the budget returns `complete: false` with a cursor and makes progress. Hits are non-overlapping, ordered by file then byte offset for content hits; lines and Unicode scalar columns are 1-based, snippets at most 160 characters. Define and test a deterministic combined order and cursor semantics in M1.
+## Edits (later)
 
-Errors are MCP tool errors (`isError: true`), bounded to 1,024 characters with a random correlation `ref`; at most 200 characters of caller input may be echoed only to that caller, never credentials. Logs contain neither raw paths nor note content. Map guard `ENOENT`, `ENOTDIR`, `ELOOP`, `EACCES`, `ENAMETOOLONG` and exposure rejection to fixed `E_NOT_FOUND`; resource exhaustion to `E_RESOURCE_EXHAUSTED`; other unexpected guard errors to `E_INTERNAL`; post-open I/O to `E_IO`. Preserve the full code table and protocol-error distinctions in the source. stdout carries protocol messages only.
-
-Commit `Cargo.lock`, build/test `--locked`, pin `rmcp`, `rmcp-macros` and `schemars`; set product `serverInfo` explicitly and keep harness-only client features in dev dependencies. The spike used `rmcp` 3.10.0 and macros 3.12.1, not yet verified for the product. Re-run AC8 on dependency changes.
-
-**OpenCode registration (from OpenCode V2 docs, reviewed 2026-12-04; untested):** OpenCode starts local stdio servers configured under `mcp.servers.<name>` with `type: "local"`, a `command` array and optional `cwd` and `environment`. The server's configuration must contain no secrets; in mode (a) the stdio server needs none, because S3 keys and the passphrase belong to the CLI user.
-
-## Edits: approval is separate from application
+Stage 4 adds `propose_edit` and `get_edit_status`, in remote mode only. There is
+no approve tool: approval happens outside the model's reach. An **Edit** is a
+`create`, `replace` or `append` on one `.md` or `.txt` note, bound to its exact
+path and bytes.
 
 ```mermaid
-sequenceDiagram
-  participant C as OpenCode (MCP client)
-  participant A as Approval service
-  participant O as Owner (approval channel, open decision)
-  participant W as Serialized CLI writer
-  participant L as LiveSync CLI and local DB
-  participant R as S3 livesync/ prefix
-  C->>A: propose_edit(kind, path, base hash, text)
-  A-->>C: edit ID, bounded diff, expiry
-  O->>A: review exact path and old/new bytes; approve or reject
-  A->>A: atomic pending-to-one-decision, expiry and binding check
-  A->>W: enqueue one apply; journal intent durably
-  W->>W: acquire the single CLI lock
-  W->>L: sync
-  L->>R: one replication cycle (both directions)
-  W->>L: cat path
-  L-->>W: current content (create: must be absent)
-  W->>W: compare whole-file base SHA-256, or fail as conflict
-  W->>L: put path (full new content on stdin)
-  W->>L: sync
-  L->>R: upload and pull
-  W->>L: post-sync check: content hash, no conflict branch or merge
-  W-->>A: applied_local or fail closed; release lock
+stateDiagram-v2
+  [*] --> pending_approval: propose_edit
+  pending_approval --> approved: owner approves
+  pending_approval --> rejected: owner rejects
+  pending_approval --> expired: after 15 minutes
+  approved --> applying: writer takes the lock
+  applying --> applied_local: put and sync succeed
+  applying --> conflict: base hash differs
+  applying --> sync_conflict: conflict branch or merge after sync
+  applying --> failed: CLI error or unclear state
+  applied_local --> [*]
+  rejected --> [*]
+  expired --> [*]
+  conflict --> [*]
+  sync_conflict --> [*]
+  failed --> [*]
 ```
 
-`propose_edit` and `get_edit_status` appear only in deployment mode (a) and only when writes are enabled by host configuration that the OpenCode user cannot change; no MCP approve tool exists. `create`, `replace` and `append` target exposed `.md`/`.txt` files; **non-Markdown edits remain disabled** until conflict behavior is separately demonstrated. **Staged rollout:** enable `create` only at first (new notes; create forbids an existing path). Enable `replace` and `append` on existing notes only after a time-boxed rehearsal on a disposable prefix (separate S3 prefix or bucket and separate keys) demonstrates LiveSync conflict behavior, and only with owner approval. Replace/append require the whole-file SHA-256 base hash; create forbids it and requires absence. Replace's `old_text` must occur exactly once. `new_text` is at most 64 KiB, resulting file at most 1 MiB and must meet any verified LiveSync size limit. At most 20 pending edits, 60 proposals/hour, expiry 15 minutes. No hidden, symlinked or outside target is writable.
+The writer holds one lock across `sync` → `cat` → `put` → `sync`. Before `put`,
+it compares the note's whole-file SHA-256 with the edit's base hash (`create`
+requires the note to be absent). After the final `sync`, it checks the expected
+hash and that no conflict branch or merge appeared.
 
-**Open owner decision — approval channel.** The former design used an out-of-band owner browser page behind the public OAuth edge, which no longer exists. Two options are recorded; neither is chosen here:
+**`applied_local`** means: the LiveSync CLI's local database holds the new
+content, and the following `sync` exited cleanly with a passing check. It does
+not claim the upload reached S3, and it never claims other devices have the
+edit. They get it when they next sync.
 
-1. **Tailnet-only owner approval page served on the host.** Preserves out-of-band approval: the decision is made outside the client the model drives, and the approval service, running as the CLI-side user, records it. More work: it needs its own owner authentication (beyond tailnet reachability, since the OpenCode user's shell can also reach tailnet addresses), session, CSRF and rendering controls.
-2. **OpenCode's own permission prompt (`ask`) on the propose/apply tool.** Simplest: approval happens in the same OpenCode client. Weaker separation. Per OpenCode V2 docs (reviewed 2026-12-04, untested): MCP tool permissions match `<server>_<tool>` with resource `*`, so a rule cannot distinguish arguments; the default policy is `allow`, so an explicit `ask` rule is required; "Allow always" saves a durable allow that silently ends per-edit approval; and whether the prompt shows the full tool arguments (exact path and bytes) is unverified. The server cannot observe that a prompt happened, and the OpenCode user's shell could call the writer's local interface directly, bypassing the prompt. MCP elicitation, which OpenCode renders as a form, might let the server display exact bytes; that variant is also unverified and has the same separation weakness.
+Rules:
 
-Whichever channel is chosen, these rules stay: bind immutable ID, exact path, old/new bytes and expiry to one atomic pending-to-decision transaction; enqueue at most one apply, recheck stop conditions, and make retries/recovery idempotent; enforce the limits and states in this section. For option 1, the owner page is outside model control: escape HTML and visibly represent bidi, invisible/control characters, line endings and trailing whitespace; use `frame-ancestors 'none'`; validate owner, session, CSRF and expiry. Do not claim fresh multi-factor authentication for every edit. If option 2 cannot show the exact bytes being approved, it cannot satisfy byte binding.
+- **Create only at first.** Enable `replace` and `append` only after a conflict
+  rehearsal on a Disposable vault, and only with owner approval.
+- **Never merge silently.** Turn off LiveSync's automatic conflict merging.
+  Any conflict on a target note disables writes.
+- **Fail closed.** A non-zero CLI exit, a stopped journal or an unclear state
+  disables writes and raises an alarm. Never auto-skip a journal.
+- **Journal intent first.** Record each edit's ID, path, base hash, new hash and
+  current CLI step before running the CLI, so a retry recognizes an edit it
+  already applied.
+- **Limits.** `new_text` up to 64 KiB, resulting note up to 1 MiB, at most 20
+  pending edits and 60 proposals per hour.
 
-**Unresolved safety work:** because the MCP no longer writes vault files, the former filesystem journal, staging, fsync and link/unlink recovery machinery is obsolete for applies. A smaller requirement remains: durably journal each edit's intent (ID, path, base hash, new hash and current CLI step) before invoking the CLI, and make retries idempotent around the `sync` → `cat` → `put` → `sync` sequence, so a retry recognizes an already-applied new hash rather than applying twice. Any non-zero CLI exit, a CLI that stops at a bad journal, an invalid edit journal, an unknown hash or any ambiguous state means **writes disabled, alarm raised**; never auto-skip, fetch or rebuild. Another process changing the CLI database or the mirror directory outside the lock is not excluded by the lock alone; independently review containment of the database, mirror and CLI state before enabling writes. No recovery algorithm is yet proven. Retain pre-images 30 days; restore through a new, approved, base-checked edit.
+## Security
 
-States: `pending_approval → approved → applying → applied_local`, with `rejected`, `expired`, `conflict`, `failed` and `sync_conflict` exits. **`applied_local` is the only success claim** and means: the new content was written to the local LiveSync database by `put`, and the following `sync` exited successfully with a post-sync check showing the expected hash and no conflict. Whether a successful `sync` actually guarantees the upload reached S3 is unverified; until verified, `applied_local` claims nothing about S3 durability, and delivery to other devices remains unverified in all cases because devices only receive it when they next sync. CLI logs and exit codes do not prove remote durability. Remote edits can arrive between the pre-put `sync` and `put`; the base hash proves only freshness as of the last `sync`. Pin LiveSync plugin and CLI versions, verify a setting that disables automatic conflict merging, never silently merge, and stop on ambiguity. One sync method per device; test interrupted syncs, interrupted `put` and two-device behavior. Actual LiveSync behavior and remote confirmation remain unverified.
+- **Two Unix users** ([ADR-0005](../adr/0005-vault-writer-runs-as-a-separate-unix-user.md)).
+  OpenCode launches the server, so the server runs as the OpenCode user, which
+  also has a full shell the model can drive. The LiveSync CLI, its database,
+  the writer, approval state, the S3 key and the passphrase belong to a separate
+  LiveSync user. The OpenCode user may read the mirror through a shared group
+  and must not write to any of those.
+- **The mirror is bidirectional.** The CLI's `mirror` copies directory changes
+  back into the database, so one stray write could reach every device. Only the
+  LiveSync user writes there.
+- **Secrets** reach the LiveSync user only, through the host's 1Password service
+  account ([ADR-0010](../adr/0010-host-secrets-come-from-a-scoped-1password-service-account.md)).
+  Never put them on a command line, in user data, in the repo or in logs.
+  LiveSync settings files likely contain credentials; never commit or log them.
+- **No inbound access.** The host is reachable only over Tailscale
+  ([ADR-0008](../adr/0008-no-inbound-access-to-the-remote-host.md)).
+- **Never run `fetch --force` or `rebuild --force`** from automation. They
+  have caused data loss.
+- **Host replacement.** Never connect an old, restored CLI database to the live
+  bucket. Start from an empty database.
 
-## Operations on the host
-
-Host provisioning, network access, instance sizing, administration path, patching and host cost belong to the [OpenCode remote host design](opencode-remote-host.md). This project's operational duties on that host are:
-
-- **Isolation:** independently review a minimal filesystem namespace and Unix permissions. `ProtectSystem=strict` does not prevent reads; `InaccessiblePaths` is not a durable boundary after path recreation. The OpenCode user, which runs the stdio server and has a full shell, may read the mirror directory but must not write to it, the CLI database, CLI state, approval state or the CLI user's secrets; because `mirror` is bidirectional, any write into the mirror directory could propagate to every device. Explicit shared group, setgid directories and compatible modes/umasks must give the OpenCode user read access to CLI-created and updated mirror files. Protect the CLI user's home, database, settings and secrets from the OpenCode user.
-- **Secrets and logs:** the S3 access keys (IAM-scoped to the `livesync/` prefix) and the LiveSync E2E passphrase live on the host for the CLI user only, supplied by the host project's secret-delivery mechanism (see the interface above); this project owns their content and rotation. They replace the former Obsidian credentials. Never place them on a command line, in user data, the repo or logs. LiveSync plugin and CLI settings files likely contain credentials (unverified); never commit or log them. Forward no keys, passphrases, note contents, clear paths, queries, snippets or diffs. Use keyed path HMAC, 30-day retention; filter or suppress all LiveSync CLI output before every sink and protect its raw files. Verify canaries in failure paths as well as success.
-- **Recovery:** the former one-month Obsidian Sync history acceptance is void. The proposed, unverified posture is S3 versioning on the LiveSync data (optionally Object Lock; noncurrent-version expiry 30–90 days) plus a recommended independent plain-file copy of the vault outside the LiveSync format, because restoring from the bucket requires LiveSync and the E2E passphrase. Whether backup and isolated restore testing are go-live conditions is open pending MIT-86 reconciliation. If implemented, verify least-privilege access, retention, protected keys and dependencies, and trustworthy recovery points; missing or unverifiable evidence must not be represented as trusted recovery. No recovery capability is yet proven. Host snapshots taken by the host project are not a vault recovery mechanism.
-- **Host replacement:** quarantine old volume, edit journal, CLI database and CLI state. Never connect an old restored CLI database or tree to the live bucket, and never use `fetch --force` or `rebuild --force` in automation. Before connecting a fresh empty destination, independently demonstrate a boundary preventing remote uploads/deletions and other mutations during setup, restart and cutover; independently obtain owner-approved complete path/content/exclusion reference, enforce a stable remote snapshot or freeze, detect concurrent changes, compare the complete download and obtain owner approval. If any part cannot be established, stop without connecting live. No read-only remote capability is assumed.
-- **Monitoring and cost:** alarms cover LiveSync CLI failures and stopped journals, unexpected S3 deletions and failed apply/recovery; monitor backup/restore if implemented. Host-level alarms belong to the host project. The Obsidian Sync subscription no longer applies. S3 storage and requests for the LiveSync data of a roughly 75 MB vault are estimated under about USD 1–2/month, with requests dominating; this is an unverified estimate, not a quote, and retained noncurrent versions and disposable rehearsal prefixes add cost. No public domain is needed. This is not authorization to make AWS changes. Present an estimate for explicit owner approval before creating any bucket, key or rehearsal resource (G1).
-
-## Sync and edit risks (LiveSync + S3)
-
-These risks follow from the 2026-12-04 owner decisions. Issue references reflect a review of the LiveSync repository on 2026-12-04; their current status and applicability to pinned versions are unverified. Mitigations are proposals, not verified controls.
+## Risks
 
 | Risk | Mitigation |
 |---|---|
-| **Maintainer and release risk.** LiveSync is a community plugin, not Obsidian-official, with effectively a single maintainer and very frequent releases. | Pin plugin and CLI versions on every device and the host; review release notes before upgrading; on a breaking release stay pinned and read-only (S5). |
-| **Known data-loss issues.** Open: CLI `fetch --force` without `--write-settings` leaves an empty database and the daemon then deletes local files (opened 2026-10-31); "Auto-Conflict causes lost data" (2026-07-04); certain files deleted after rebuilding local and remote databases (2026-03-04). Fixed February 2026: a stale or offline device deleting valid files on reconnect. | Never run `fetch --force` or `rebuild --force` in automation; pin versions; keep the independent plain-file copy and S3 bucket versioning. |
-| **Conflict race.** A device edit, for example from the phone, can land between the pre-put `sync` and `put`, producing a conflict branch or automatic merge and violating "never silently merge". | Verify a setting that disables automatic conflict merging; run a post-sync conflict check on the target note; start with create-only edits; any automatic merge or conflict branch on a target note stops writes (G5). |
-| **Not real-time.** Object Storage mode syncs manually, periodically or on events, so the window for concurrent edits is larger and edits reach other devices only when they next sync. | Keep the base-hash check and post-sync check; do not claim delivery to other devices; keep the create-first rollout. |
-| **Blast radius.** The host holds a write-capable S3 key and the E2E passphrase. IAM cannot scope access to individual notes, so a compromised host can propagate deletions or corruption to every device. The same host runs OpenCode with a full shell. | Limit IAM to the `livesync/` prefix; withhold `s3:DeleteObject` if LiveSync works without it (unverified); enable versioning and optionally Object Lock; alarm on unexpected deletions; keep keys readable by the CLI user only, per the Secrets bullet. |
-| **Opaque storage.** The bucket holds encrypted, compressed, chunked journals. Restore requires LiveSync and the passphrase; losing the passphrase makes the data unrecoverable. | Keep an independent plain-file copy (for example `aws s3 sync` to a separate `plain/` prefix from a desktop); store the passphrase durably outside the host. |
-| **Bad journals.** CLI Object Storage failures stop at a bad journal and may need a manual `journal-skip`, which can drop content. | Treat as a fail-closed alarm with writes disabled; never auto-skip; the owner decides recovery. |
-| **Bidirectional mirror.** `mirror` copies directory changes into the database, so a stray write into the mirror directory, including one from an OpenCode shell command, could propagate. | The OpenCode user has read-only access to the mirror; only the serialized writer runs the CLI; review containment (G2). |
-| **Approval bypass.** If approval uses OpenCode's permission prompt, a durable "Allow always", a permissive policy or a shell call to the writer's interface could apply edits without per-edit owner approval. | Record the approval-channel decision before M3; whichever option is chosen, test bypass attempts from the OpenCode user in AC15 (G4). |
-| **Unverified behavior.** `put` when the local database is behind; `sync` latency per edit; CLI logging of paths or content; whether read-only or no-delete IAM keys work with LiveSync's device-participation writes; S3 pricing. | Establish each on the disposable prefix before relying on it; until then treat it as a blocker for the affected gate. |
-| **Obsidian roadmap.** Obsidian's official roadmap lists MCP as "Active" ("Connect to your vault using MCP, for agents that don't support Obsidian CLI or Obsidian Headless"). Launch details are unknown; it may require Obsidian Sync, Headless or the desktop app, which this design no longer uses. | Keep M2+ investment minimal until details are published. Whether to pause M2+ is an **open owner decision**, not decided here. |
+| LiveSync has one maintainer and frequent releases. | Pin plugin and CLI versions everywhere. Read release notes before upgrading. If an upgrade breaks something, stay pinned and read-only. |
+| Known data-loss issues: CLI `fetch --force` emptying the database, "Auto-Conflict causes lost data", files deleted after rebuilds. | Never force-fetch or rebuild from automation. Keep bucket versioning and a plain-file copy. |
+| Conflict race: a phone edit can land between the writer's first `sync` and `put`. | Base-hash and post-sync checks; automatic merging off; create-only edits first. |
+| Not real-time: Object Storage mode syncs on a schedule or on events. | Claim only `applied_local`. Never claim delivery to other devices. |
+| Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; alarm on unexpected deletions; key readable by the LiveSync user only. Later: per-device keys, prefix scoping, and no delete if LiveSync works without it. |
+| Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent plain-file copy of the vault. |
+| Bidirectional mirror: a stray write to the mirror propagates. | Only the LiveSync user can write to it. |
+| Approval bypass: a durable "Allow always", a permissive policy, or a shell call to the writer skips per-edit approval. | Choose an approval channel the OpenCode user can't bypass, and test bypass attempts before enabling edits. |
 
-## Verification and exact go-live gates
+## Open questions
 
-All gates are **open and unverified**. Record evidence; do not treat prototypes or documentation as product acceptance. Gates were renumbered G1–G7 on 2026-12-04 when the public-edge gates (former G2 host baseline, G3 auth and G9 client) were removed.
+- **Approval channel** for stage 4: a tailnet-only approval page on the host,
+  with its own owner authentication, or OpenCode's `ask` permission prompt. The
+  prompt is simpler but weaker: OpenCode permissions can't match on tool
+  arguments, "Allow always" ends per-edit approval, and it may not show the
+  exact bytes.
+- **Local interface** between the stdio server (OpenCode user) and the writer
+  (LiveSync user), and how it authenticates callers.
+- **Host key:** whether the remote host gets its own access key, and when to
+  move to per-device keys scoped to a prefix.
+- **Backups:** whether an independent backup and a restore test are required
+  before stage 3 (MIT-86), and how to keep the plain-file copy.
+- **Obsidian's own MCP:** Obsidian's roadmap lists MCP support. Whether to slow
+  stage 3+ work until its details are public.
 
-**Future deterministic self-verification:** Integrate the app's checks with the Personal OS monorepo's Moon workflows and CI. Pin a reproducible Rust toolchain and dependencies, and provide substantive format, lint, unit and integration checks, not placeholders or fake tests. Routine automated checks must run offline without credentials, secrets, cloud deployment or live systems, using generated per-run synthetic fixtures. These requirements describe future implementation, not existing checks or proof that any gate has passed. Offline infrastructure assertions do not replace separately authorized real disposable provider rehearsals.
-
-### Self-verification and PR readiness — planned, not implemented
-
-The source snapshot described the repository as an empty scaffold, but that inventory is historical and must not be treated as the current state. Inspect the actual checkout and existing workflows before implementing this plan. Native manifests own checks and Moon orchestrates them. Do not introduce empty scaffolding or a passing no-op suite to make this plan appear complete.
-
-The separate [Self-verification and PR readiness milestone](https://linear.app/mitra-mejia/project/obsidian-and-readwise-workflow-f6bfd389dc20) complements M1–M6, rather than adding a product stage or replacing G1–G7. Deliver it incrementally alongside real M1 slices, before claiming their PRs ready: [MIT-93](https://linear.app/mitra-mejia/issue/MIT-93/wire-reproducible-offline-app-checks-into-moon-and-ci) owns orchestration, [MIT-94](https://linear.app/mitra-mejia/issue/MIT-94/make-synthetic-app-verification-substantive-and-safe) reusable test safety and substance, and [MIT-95](https://linear.app/mitra-mejia/issue/MIT-95/define-bounded-independent-pr-review-roles) the role and PR contract. MIT-38 retains the actual M1 acceptance; coordinate with existing MIT-61, MIT-62 and MIT-78 harness work rather than duplicate it.
-
-```text
-real app slice + spec
-       |
-       v
-native app checks --> Moon task graph --> CI on macOS + Ubuntu
-       |                  |                    |
-       +--- redacted evidence and failures ----+
-                          |
-              independent review axes
-               /                 \
-       repo standards          issue/spec
-               \                 /
-        verified findings -> bounded fixes -> recheck changed diff
-                          |
-                 human PR approval
-```
-
-**Check contract.** Pin the Rust toolchain and dependency lockfiles; document reproducible environment bootstrap, integrity/provenance and dependency update review. Bootstrap may fetch reviewed pinned artifacts; the subsequent check phase runs offline from a pre-provisioned clean environment, without credentials, live systems or real data, including every child process and transitive dependency. Enforce isolation, not just intent. Fail if prerequisites are missing rather than silently fetching. Operations, including deployment and provider rehearsals, are explicitly invoked separately and never dependencies of checks.
-
-When the real app exists, its native commands are the source of truth: for example `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo check --locked --all-targets`, and `cargo test --locked`, adjusted to the actual workspace and toolchain. Define separately observable unit and integration invocations for the real test targets. Moon tasks call those native commands; CI invokes the same required graph and reports each target. Cache keys must include relevant sources, toolchain, lockfiles and task inputs; do not cache nondeterministic fixture state or reuse untrusted artifacts. Test local/CI parity and deliberate failures. No required target may succeed when absent, empty, failed or unexpectedly skipped; explicit platform-specific exclusions such as AC12 subcases report their reason and never claim full coverage. Enforce expected test discovery/counts and artifact production rather than trusting an exit code alone.
-
-Generate isolated, per-run synthetic vaults, manifests and outside sentinels, and clean up safely. Exercise app interfaces and real temporary filesystems, protocol-only stdout, positive and negative behavior, failure handling and no mutation. Trace tests to implemented requirements, use independent expectations where feasible and demonstrate that an intentional behavioral regression is caught. Avoid tautological constants, source-text assertions for user-visible behavior and success-only mocks; no fake tests. Add applicable app-level tests as each feature arrives. Property or mutation tests are optional tools for demonstrated risks, not arbitrary coverage thresholds.
-
-For future Pulumi code, native offline tests may use Pulumi mocks to assert infrastructure configuration and failure cases; these are not a real provider preview and establish neither deployed IAM nor provider behavior. AC21's real disposable-provider rehearsal remains a separately authorized Operation after G1. Record command, environment/tool versions, revision, exit status, test counts, skips and reasons, sanitized logs and artifact links; report missing evidence and unrun checks explicitly. Never emit secrets, note contents or real paths. A green check proves only what actually ran.
-
-### Proposed subagent definitions — design only
-
-These are portable role contracts, not installed definitions or an assertion that any harness supports them. Each future definition supplies the following fields: `name`, `purpose`, `inputs`, `permissions`, `constraints`, `deliverables`, `stop_conditions`, and `acceptance`. The orchestrator supplies a resolved fixed base and target revision, repo instructions, scoped task, applicable spec and check evidence; it verifies the diff exists and identifies uncommitted changes rather than silently excluding them. Do not assume agent availability or mandate a universal count.
-
-| Name / purpose | Inputs and permissions | Constraints and deliverables | Acceptance and stop conditions |
-|---|---|---|---|
-| `implementer` — bounded change | Scoped issue/spec, repo guidance, allowed paths; edit and run safe Checks only | Implement one slice with meaningful tests; return diff, commands, evidence, risks and unknowns. No live access, Operations, merges or out-of-scope edits. | Relevant checks actually run; if spec, prerequisites or safe isolation is missing, stop and report. |
-| `standards-reviewer` — independent standards axis | Fresh isolated context, fixed diff, surrounding code and documented repo standards; read and safe Checks only | Do not delegate or edit. Return separately cited rule/heuristic, code location, impact and uncertainty; evaluate test substance and relevant security risks. | Invalid/empty diff or unavailable context is reported, not a pass. Findings are hypotheses requiring verification. |
-| `spec-reviewer` — independent intent axis | Another fresh context, fixed diff and authoritative originating spec/issue; read and safe Checks only | Do not delegate or edit. Cite requirement and changed code for omissions, incorrect behavior and scope creep; distinguish unverified requirements. | Missing or inaccessible spec means **not reviewed**, never inferred compliance; invalid diff or unavailable context stops the axis. |
-| `reviewer-fix` — bounded corrections | Verified findings, diff, task scope and permitted paths; edit and safe Checks only | Correct validated, in-scope findings, preserve safety, report changed files and rerun results. No autonomous merge or recursive review. | Stop on uncertainty, safety conflict, unavailable evidence or agreed retry/time budget; request human decision. Recheck affected tests and independently review the changed diff. |
-
-Risk warrants a separate appropriately qualified security review where relevant; no agent review proves containment or replaces MIT-86. If isolated reviewers cannot be provided, report that explicitly and require human review; do not relabel the author as independent. Keep standards and spec findings distinct and verify citations against actual files before acting. Limit fix/review iterations to an agreed budget and escalate nonconvergence rather than looping until no findings. A human must approve the PR; checks or agents cannot approve on the owner's behalf.
-
-The PR deliverable states the change and requirements, fixed base/target, evidence with exact commands and outcomes, missing/skipped checks, unresolved findings, assumptions, reversibility, blast radius, security implications and required owner decisions. An illustrative diagram may clarify flow; it is not proof. Demonstrate the workflow on a real slice, including a deliberately seeded meaningful defect and missing-spec case, and record what actually happened. Adoption begins with native checks and real tests, then independent review where available, then bounded fix/retro improvements as justified; no fixed threshold, fixed fleet size or benchmark claim is implied.
-
-**Design influences, not evidence of effectiveness:** Matt Pocock's [code review skill](https://www.aihero.dev/skills-code-review) separates standards and spec reviews in fresh contexts and explicitly reports missing specs; his [PR bottleneck talk](https://ai.engineer/talks/LlgiOCmFG_w-fixing-pr-bottleneck) discusses meaningful tests, separate review and risk-aware PRs. Robert Martin's [Swarm Forge demonstration](https://cleancoders.com/episode/agentic-discipline-6) illustrates specialized roles; his later [Aviator interview](https://www.aviator.co/podcast/uncle-bob-martin-ai-clean-code) describes changed views, relaxed thresholds and human responsibility. These are practitioner perspectives, not measured benchmarks or prescriptions to adopt a fixed swarm, stop human code review, or treat mutation testing as proof.
-
-**M1 acceptance (AC1–AC13):** generated per-run fixture and manifest on macOS and Ubuntu; prove no escape, symlink/special-file/hard-link exposure, exact on-disk name matching including APFS normalization, serialized budgets, UTF-8 pagination and forged/stale cursors, stable bounded errors, and no fixture mutations. Test list/search completeness, deterministic ordering and search folding/budgets with an independent reference; use a sparse large-file memory test where supported. AC12 exercises actual Rust list, search, pagination and apply, outside-name/content sentinels, ancestor swaps after final checks and moved held directories; assert hooks fired and no outside/hidden names, content or mutations. Tests alone are not proof. The `rmcp` Rust client drives both protocol eras; raw JSON-RPC and a stdout tee independently check negotiation, errors and protocol-only stdout. Claude Code smoke is recorded but not gating. Device-node and sparse-file subcase skips require stated reasons.
-
-**Later acceptance:** AC14 (OAuth edge) was removed on 2026-12-04 with the public edge; its number is not reused. AC15 tests the chosen approval channel: actual rendering of exact path and bytes, byte binding, expiry, concurrent decisions, retries, restarts and bypass attempts from the OpenCode user, including direct calls to the writer's local interface. AC16 injects crashes, non-zero CLI exits and stopped journals at each step of the `sync` → `cat` → `put` → `sync` sequence and around the edit intent journal, including repeated idempotent retry, lock contention and AC12/exclusion; every ambiguous case disables writes and alarms. AC17 proves a failed or interrupted sequence leaves no unexplained change, never applies twice, and that `applied_local` is reported only under its defined semantics. AC18 checks secret/name/content canaries in all local/forwarded logs, metrics and alarms, including failures. AC19 backup restore checks are optional unless an independent backup is implemented. AC20 tests the exact OpenCode version, platform and `mcp` configuration that launches the server, in each deployment mode used. AC21 checks Pulumi assertions for the S3 bucket and IAM and tests real disposable provider IAM behavior; restic tests apply if implemented, not mocked infrastructure alone. Automated tests must not deploy to the cloud or use secrets; real provider rehearsal is a separate, explicitly authorized Operation on disposable resources after G1.
-
-| Gate | Required before | Evidence required |
-|---|---|---|
-| **G1 Cost/account** | Any paid resource for this project | Dated regional estimate includes S3 storage, requests and retained versions for LiveSync data, disposable rehearsal prefixes, backup checks and transfer; account eligibility, actual-spend alerts and tested stop action; disclose overshoot and residual storage charges. Host costs are gated by the host project. |
-| **G2 Confinement** | M2 on a shared host; always before M4 | Reviewed minimal namespace and permissions; direct OpenCode-user denial of unrelated files, CLI database, CLI settings, approval state and secrets, and `.obsidian` after deletion/recreation; the OpenCode user cannot write to the mirror directory. Test common group read access on CLI-created and updated mirror files and actual `mirror` updates. Independently reviewed containment and AC12 remain separate blockers for real-vault reads (including mode (b)) and writes. |
-| **G3 LiveSync CLI** | Real-vault connection (M4 in mode (a)) | Synthetic fakes first, then a pinned CLI against a disposable S3 prefix or bucket with separate keys and passphrase, as an owner-approved Operation (M2). Two-device behavior, interrupted setup and restarts, and host-loss rehearsal remain blocked until the owner approves that procedure; fakes do not replace them. Verify canary absence in local/forwarded logs and alarms, and protect CLI settings and raw files. Before any real connection, independently demonstrate an enforced remote-mutation boundary, a stable independent trusted path/content/exclusion reference, change detection and safe cutover. Any unverified boundary or evidence blocks progress; no read-only LiveSync capability is assumed. |
-| **G4 Approval and serialized CLI sequence** | Completing M3; enabling writes (M5) | Approval-channel owner decision recorded and AC15 passed for it. 100 `sync` → `cat` → `put` → `sync` cycles under the single lock on the disposable prefix; interrupted `sync` and interrupted `put`; lock contention and stale-lock handling; idempotent retry from every journaled step; fail closed on any non-zero exit or stopped journal. Restore exercises remain isolated from the live bucket. |
-| **G5 Conflicts/status** | M5; M6 additionally | Verify a setting that disables automatic conflict merging, and verify two-device behavior on the disposable prefix, including a device edit between pre-put `sync` and `put`. Any automatic merge or conflict branch on a target note stops writes. Replace/append stay disabled until this rehearsal passes and the owner approves. CLI status/logs do not prove remote durability; success is only `applied_local`. |
-| **G6 Recovery decision** | Planning and future operations | The former one-month Obsidian Sync history acceptance is void; no replacement acceptance is recorded. Proposed posture: S3 versioning (optional Object Lock, noncurrent-version expiry 30–90 days) plus a recommended independent plain-file copy. Verify configuration, retention and an isolated restore path in a future separately authorized operation; no verification or restore is claimed. Owner decision on backup/restore as go-live conditions and MIT-86 reconciliation remain open. Do not designate an unverified recovery point trusted. |
-| **G7 Real vault** | M4, then M5, then M6 | G1–G6 as applicable, and AC20 for the OpenCode version and deployment mode in use. Reconcile the MIT-86 recovery conflict before treating the affected rollout as cleared. The previously required 14-day disposable remote write trial remains unresolved pending a safe evidence-backed owner decision, not waived; a separate S3 prefix or bucket with separate keys now makes it appear cheaply feasible (unverified), but it still requires owner approval. Owner explicitly starts narrow invented-note-folder read-only M4 only when applicable gates are resolved. After recorded M4 results, separate human approval of a defined limited write test precedes M5; the folder is not isolation. |
-
-**Stop conditions** (renumbered 2026-12-04; the former S1 weakened-authentication and S2 token-binding conditions concerned only the removed OAuth edge): S1 lost/unexplained change → disable writes until explained and fixed. S2 failed optional restore → do not claim recoverability; investigate and inform owner, without imposing a restore-test go-live requirement. S3 forecast exceeds the owner-approved estimate → stop and re-plan before additions. S4 unconfirmed lock or writer exclusion, non-zero CLI exit, stopped LiveSync journal, conflict branch or automatic merge on a target note, invalid edit journal, unknown recovery or an edit applied without a recorded owner approval → writes disabled, alarm; never auto-skip, fetch or rebuild. S5 LiveSync plugin or CLI release breaks a gate → pin the previous version, remain read-only. S6 G2 fails → do not connect the CLI to any real data and do not register the server against the mirror. S7 secret or note content in repo/logs/alarms → stop, rotate secret, purge data before resuming.
-
-## Open details and source conflicts
-
-- **MIT-86 recovery conflict:** MIT-86 requires an independent backup and restore verification. An earlier owner decision made both optional for go-live by relying on one month of Obsidian Sync history; that acceptance is void since Obsidian Sync was cancelled (2026-12-04), and no replacement acceptance has been made. This spec records the proposed S3 versioning and plain-file copy posture but does not amend or close MIT-86. The owner still needs to reconcile the ticket and the affected rollout gate before rollout can be cleared; no backup, restore, or recovery capability has been verified.
-- **Open owner decision:** the edit approval channel (tailnet-only owner page or OpenCode permission prompt); see the Edits section.
-- **Open owner decision:** whether to pause M2+ work until Obsidian publishes details of its roadmapped MCP support.
-- **Open owner items:** MIT-28 was canceled and replaced by MIT-105 (2026-12-07); MIT-67 needs re-scoping against M2–M6; whether the vault sync foundation (LiveSync bucket and device setup) becomes its own item.
-- **Open design detail:** the form of the local interface between the stdio server (OpenCode user) and the CLI-user service, and how it authenticates callers.
-- Actual Rust containment, race handling, writer exclusion, durable recovery, server/client protocol compatibility, OpenCode permission and elicitation behavior, LiveSync CLI conflict/restart behavior, IAM, S3 pricing and recovery remain **unverified**. The owner has one remote vault. Real-vault operations are not disposable fixtures; provider tests lacking a safe approved procedure remain blocked.
-- **User decisions supersede conflicting source fixture/search wording:** reject exact `..` traversal components, not ordinary `..notes` as traversal; the independent leading-dot exposure rule still hides `..notes/a.md`. Filename search may include exposed binary files by name/path only; content search is restricted to supported text files. Acceptance must exercise both distinctions without relaxing exposure, containment or budgets. A window-only UTF-8 check does not establish whole-file validity; preserve the stated per-window read behavior and whole-file search check. The signed source retains its historical conflicting wording and review anchors.
-- Budgets and memory bound require measured values. Root/ancestor movement must fail closed under the eventual reviewed design. Exact protocol/client-specific behavior must be tested, not inferred from spike results.
-- **Acceptance staging is unresolved:** M1 is read-only, but AC12 also calls for exercising apply. Do not infer that M1 exposes writes; define when the apply subcase becomes applicable without weakening the later write gates.
-- **Gate ordering needs resolution:** M2/M3 preparation allows local fakes and synthetic data, while G2–G4 name M2/M3 as thresholds and require some actual provider behavior that has no approved safe procedure. Treat provider-dependent requirements as blockers for the affected rollout, not as already satisfied or as permission to connect a real vault. Clarify which purely local preparation can proceed.
-- **Error-table dependency:** the snapshot refers to a complete error and protocol distinction table in the signed source, which is not included here. Obtain it or resolve the missing contract before implementing those distinctions; the abbreviated mapping above is not claimed complete.
-
-## Provenance
-
-Source for this repository export: the unsigned clean snapshot `FINAL-obsidian-mcp-spec.md`. It identifies a signed Remargin design (`realm/designs/obsidian-mcp.md`, revision 12 safety supersession and later operational corrections) and sibling ADRs 0001–0007 as its sources. The snapshot says source Remargin ADR 0005's former TypeScript decision was withdrawn while its containment blockers remain active. Those signed sources, their detailed acceptance/error tables, and historical review threads are not included in this export; consult them if available for implementation-level detail, and report missing source evidence rather than claiming full spec review. The snapshot records Pulumi and the explicit user decisions above as superseding conflicting provisional wording; all other safety constraints remain active. MIT-88 is cited for the exposure and search decisions and remaining implementation and acceptance work. Owner decisions made 2026-12-04 replace Obsidian Sync with Self-hosted LiveSync over Amazon S3 and select editing through the LiveSync database; they supersede the snapshot's Obsidian Sync, Headless Sync, Sync supervisor, filesystem apply and one-month history wording. The LiveSync CLI commands and issue references come from the LiveSync repository as reviewed on 2026-12-04 and are not independently verified. A further owner decision on 2026-12-04 split the always-on host into its own [OpenCode remote host design](opencode-remote-host.md), made Tailscale the only access path and the server stdio-only; it supersedes the snapshot's Streamable HTTP, Caddy/TLS, OAuth/Cognito, public-host and domain wording. OpenCode MCP configuration and permission statements come from the OpenCode V2 documentation reviewed 2026-12-04 and are untested; the Obsidian CLI and Headless requirements come from Obsidian's help documentation reviewed the same day.
+For how changes to this project are checked and reviewed, see the
+[bounded review roles and evidence contract](../agents/bounded-review.md).

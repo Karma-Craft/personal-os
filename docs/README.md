@@ -12,8 +12,8 @@ For implementation self-verification and independent change review, see the
 [bounded review roles and evidence contract](agents/bounded-review.md).
 For the local OpenCode command, see [change verification](agents/verify-change.md).
 
-For the planned vault server, see the [Obsidian MCP implementation
-specification](designs/obsidian-vault-mcp.md).
+For vault sync and the planned vault MCP server, see the [Obsidian vault sync
+and MCP design](designs/obsidian-vault-mcp.md).
 For the planned always-on OpenCode host, see the [OpenCode remote host design](designs/opencode-remote-host.md).
 
 Design docs live in `docs/designs/`. Durable decisions live as ADRs in
