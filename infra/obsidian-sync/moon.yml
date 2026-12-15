@@ -10,3 +10,7 @@ tasks:
     command: "npm run lint"
   typecheck:
     command: "npm run typecheck"
+  test:
+    command: "npm run test"
+    options:
+      cache: false

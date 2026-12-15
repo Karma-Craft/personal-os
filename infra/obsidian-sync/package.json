@@ -5,7 +5,8 @@
   "scripts": {
     "format": "oxfmt --check .",
     "lint": "oxlint --deny-warnings",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@pulumi/aws": "7.56.0",
@@ -15,6 +16,7 @@
     "@types/node": "22.20.8",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
   }
 }
