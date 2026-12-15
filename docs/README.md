@@ -83,9 +83,10 @@ tools. Re-run the sync command when the hook definitions change.
 - **Pre-push:** Moon runs `format`, `lint`, and `test` tasks in the current
   checkout. It does not check the exact pushed commit or verify each ref in a
   multi-ref push.
-- **CI:** The existing Rust matrix checks Vault Access, and the separate
-  changed-path Check applies the 30-path PR limit. The local hooks do not
-  enforce that limit.
+- **CI:** One Moon matrix job on Ubuntu and macOS runs
+  `moon run :format :lint :test --affected` for every project, and the
+  separate changed-path Check applies the 30-path PR limit. The local hooks do
+  not enforce that limit.
 
 To opt out, run `moon sync vcs-hooks --clean` while Git still points at Moon's
 hooks. This removes the generated files and unsets the hook path Moon configured;
