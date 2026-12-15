@@ -24,12 +24,18 @@ tasks:
     options:
       cache: false
       runInCI: false
-  # Lint depends on typecheck, so `moon run :format :lint :test` covers types.
+  # Lint depends on typecheck and shellcheck, so `moon run :format :lint :test`
+  # also covers types and the shell wrapper.
   lint:
     command: 'npm run lint'
     deps:
       - 'install'
       - 'typecheck'
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/pulumi'
+    inputs:
+      - 'scripts/pulumi'
   typecheck:
     command: 'npm run typecheck'
     deps:
