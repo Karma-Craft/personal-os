@@ -54,20 +54,23 @@ const user = new aws.iam.User("obsidian-sync", {
 
 new aws.iam.UserPolicy("obsidian-sync-bucket-access", {
   user: user.name,
-  policy: aws.iam.getPolicyDocumentOutput({
-    statements: [
+  policy: pulumi.jsonStringify({
+    Version: "2012-10-17",
+    Statement: [
       {
-        sid: "ListLiveSyncBucket",
-        actions: ["s3:ListBucket"],
-        resources: [bucket.arn],
+        Sid: "ListLiveSyncBucket",
+        Effect: "Allow",
+        Action: "s3:ListBucket",
+        Resource: bucket.arn,
       },
       {
-        sid: "ReadWriteLiveSyncObjects",
-        actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-        resources: [pulumi.interpolate`${bucket.arn}/*`],
+        Sid: "ReadWriteLiveSyncObjects",
+        Effect: "Allow",
+        Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+        Resource: pulumi.interpolate`${bucket.arn}/*`,
       },
     ],
-  }).json,
+  }),
 });
 
 const accessKey = new aws.iam.AccessKey("obsidian-sync", { user: user.name });
