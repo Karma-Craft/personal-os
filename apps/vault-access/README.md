@@ -19,6 +19,8 @@ repository root, after provisioning the devenv shell:
 devenv shell -- moon run vault-access:format vault-access:lint vault-access:test
 ```
 
+To fix formatting, run `devenv shell -- moon run vault-access:format-fix`.
+
 `vault-access:test` runs `cargo test --frozen` (`--locked` and `--offline`).
 Cargo uses its default test selection and reports failures directly. The Check
 does not separately require a nonempty suite, reject ignored tests, validate

@@ -16,6 +16,14 @@ tasks:
     command: 'npm run format'
     deps:
       - 'install'
+  # Rewrites files, so it never runs in CI; `format` checks the result.
+  format-fix:
+    command: 'npm run format:fix'
+    deps:
+      - 'install'
+    options:
+      cache: false
+      runInCI: false
   # Lint depends on typecheck, so `moon run :format :lint :test` covers types.
   lint:
     command: 'npm run lint'

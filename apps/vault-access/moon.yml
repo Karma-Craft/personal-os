@@ -6,6 +6,12 @@ project:
 tasks:
   format:
     command: 'cargo fmt --all -- --check'
+  # Rewrites files, so it never runs in CI; `format` checks the result.
+  format-fix:
+    command: 'cargo fmt --all'
+    options:
+      cache: false
+      runInCI: false
   lint:
     command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
   test:

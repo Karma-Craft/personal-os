@@ -146,6 +146,7 @@ This is what the pre-push hook and CI run. It installs npm dependencies when
 needed, and `lint` runs `typecheck` first. The tests run the program against
 Pulumi mocks with the committed `dev` config, so they need no AWS credentials,
 state or passphrase; see `index.test.ts` for what they cover and
-`test/pulumi-mocks.ts` for the helper. Run `npx oxfmt .` here to fix
-formatting. None of these checks touch cloud resources, so they don't replace
-reading the preview before an `up`.
+`test/pulumi-mocks.ts` for the helper. None of these checks touch cloud
+resources, so they don't replace reading the preview before an `up`.
+
+To fix formatting, run `moon run obsidian-sync:format-fix`.
