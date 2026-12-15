@@ -6,7 +6,8 @@ import * as pulumi from "@pulumi/pulumi";
 // vault, say) gets its own bucket and keys. `dev` uses the default. The limit
 // keeps the bucket name, <prefix>-<account>-<region>-an, within S3's 63
 // characters. S3 also reserves some bucket-name prefixes.
-const prefix = new pulumi.Config().get("namePrefix") ?? "obsidian-sync";
+const config = new pulumi.Config();
+const prefix = config.get("namePrefix") ?? "obsidian-sync";
 const reservedPrefixes = ["xn--", "sthree-", "amzn-s3-demo-"];
 if (!/^[a-z0-9][a-z0-9-]{0,36}$/.test(prefix)) {
   throw new Error(
@@ -109,11 +110,11 @@ export const endpoint = pulumi.interpolate`https://s3.${bucket.region}.amazonaws
 // Devices copy LiveSync's settings from this item, so the secret never passes
 // through stack outputs or task logs. The provider signs in through the
 // 1Password desktop app (`onepassword:account` in Pulumi.yaml).
-const vaultName = "Cloud Services";
-const vault = onepassword.getVaultOutput({ name: vaultName });
+const itemVault = config.get("itemVault") ?? "Cloud Services";
+const vault = onepassword.getVaultOutput({ name: itemVault });
 const accessKeyItem = new onepassword.Item("obsidian-sync-access-key", {
   vault: vault.uuid,
-  title: `obsidian-sync-${pulumi.getStack()} S3 access key`,
+  title: `${prefix} S3 access key`,
   category: "secure_note",
   sections: [
     {
@@ -137,5 +138,6 @@ export const bucketName = bucket.bucket;
 export const bucketRegion = bucket.region;
 export const userName = user.name;
 export const accessKeyId = accessKey.id;
-// Where LiveSync's settings live, as `op://<vault>/<item>`.
-export const accessKeyItemRef = pulumi.interpolate`op://${vaultName}/${accessKeyItem.title}`;
+// Where LiveSync's settings live, as `op://<vault uuid>/<item uuid>`. IDs keep
+// the reference valid if the vault or item is renamed.
+export const accessKeyItemRef = pulumi.interpolate`op://${accessKeyItem.vault}/${accessKeyItem.uuid}`;

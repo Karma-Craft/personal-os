@@ -23,7 +23,7 @@ The `dev` stack is live (created 2026-12-14). It manages, in `us-east-2`:
 - the IAM user `obsidian-sync`, allowed to list the bucket and get, put and
   delete its objects;
 - one access key for that user, stored with LiveSync's other connection
-  values in the 1Password item `obsidian-sync-dev S3 access key` (vault
+  values in the 1Password item `obsidian-sync S3 access key` (vault
   "Cloud Services").
 
 State lives in the versioned bucket `pulumi-state-786875389117-us-east-2-an`.
@@ -92,10 +92,17 @@ run if it holds an `op://` reference.
 ## Connect LiveSync
 
 In each device's LiveSync settings, choose Object Storage (S3) and copy the
-values from the 1Password item `obsidian-sync-dev S3 access key` in the
-"Cloud Services" vault (the `accessKeyItemRef` output): `endpoint`, `region`,
-`bucket`, `access key ID` and `secret access key`, all in its LiveSync
-section. The secret never appears in stack outputs or task logs.
+values from the 1Password item `obsidian-sync S3 access key` in the
+"Cloud Services" vault: `endpoint`, `region`, `bucket`, `access key ID` and
+`secret access key`, all in its LiveSync section. The `accessKeyItemRef`
+output points at it by ID, as `op://<vault uuid>/<item uuid>`, so it survives
+renames; for example,
+`op read "$(scripts/pulumi stack output accessKeyItemRef)/LiveSync/bucket"`.
+The secret never appears in stack outputs or task logs.
+
+Pulumi manages the item: don't edit it by hand, because the next `up`
+overwrites the change. If it was changed anyway, run
+`scripts/pulumi refresh` to read the item's current state back, then `up`.
 
 Leave **Folder Prefix** blank, or set any prefix: the policy covers the whole
 bucket. Set an end-to-end encryption passphrase and keep it in 1Password.
@@ -116,11 +123,13 @@ fails. Last rotated 2026-12-15.
 ## Add a stack
 
 The `namePrefix` config (default `obsidian-sync`) names the bucket, the IAM
-user and its path. A new stack with its own prefix gets its own bucket and
-keys, for example a **Disposable vault**. `namePrefix` must be 1 to 37
-lowercase letters, digits or hyphens, so the bucket name fits S3's 63
-characters, and must not start with a prefix S3 reserves (`xn--`, `sthree-`
-or `amzn-s3-demo-`). From this directory inside `devenv shell`:
+user and its path, and titles the 1Password item `<namePrefix> S3 access key`.
+A new stack with its own prefix gets its own bucket and keys, for example a
+**Disposable vault**. `namePrefix` must be 1 to 37 lowercase letters, digits
+or hyphens, so the bucket name fits S3's 63 characters, and must not start
+with a prefix S3 reserves (`xn--`, `sthree-` or `amzn-s3-demo-`). The
+`itemVault` config (default `Cloud Services`) names the 1Password vault that
+holds the item. From this directory inside `devenv shell`:
 
 ```sh
 scripts/pulumi stack init disposable
