@@ -42,17 +42,22 @@ tasks:
       cache: false
 
   # Cloud tasks read or change live AWS and 1Password, so they never run in
-  # CI. scripts/pulumi installs node_modules if stale, resolves the stack
+  # CI. They depend on `install`; the install script's lock keeps concurrent
+  # tasks from running `npm ci` at once. scripts/pulumi resolves the stack
   # passphrase from 1Password for the one command and targets $STACK
   # (default dev). Arguments after `--` pass through to Pulumi.
   preview:
     command: 'scripts/pulumi preview'
+    deps:
+      - 'install'
     options:
       cache: false
       runInCI: false
   # An Operation: Pulumi shows the preview and asks before applying.
   up:
     command: 'scripts/pulumi up'
+    deps:
+      - 'install'
     options:
       cache: false
       interactive: true
@@ -60,6 +65,8 @@ tasks:
   # Non-secret outputs only. The access key's secret lives in 1Password.
   outputs:
     command: 'scripts/pulumi stack output'
+    deps:
+      - 'install'
     options:
       cache: false
       runInCI: false
