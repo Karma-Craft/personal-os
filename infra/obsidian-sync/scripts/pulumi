@@ -40,6 +40,9 @@ if [[ "$has_stack" == false ]]; then
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# Pulumi runs index.ts, so node_modules must be current. npm's output goes to
+# stderr to keep stdout clean for commands such as `stack output --json`.
+../../scripts/npm-install-if-stale.sh . >&2
 export PULUMI_CONFIG_PASSPHRASE="$passphrase_ref"
 # op run's output masking hides the terminal from Pulumi, which then refuses
 # to prompt before `up`. Pulumi never prints the passphrase, and the stack's

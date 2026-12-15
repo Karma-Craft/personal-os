@@ -3,17 +3,23 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 project:
   name: obsidian-sync
 
-# Moon's JavaScript toolchain (.moon/toolchains.yml) installs node_modules
-# before any task here: `npm install` locally, `npm ci` in CI, and again
-# whenever node_modules is missing or the lockfile changes.
 tasks:
+  # Runs `npm ci` only when node_modules is missing or older than package.json
+  # or package-lock.json, so a fresh clone or a deleted node_modules installs
+  # again. Moon's cache can't track that, hence `cache: false`.
+  install:
+    command: '$workspaceRoot/scripts/npm-install-if-stale.sh .'
+    options:
+      cache: false
   typecheck:
     command: 'npm run typecheck'
+    deps:
+      - 'install'
 
   # Cloud tasks read or change live AWS and 1Password, so they never run in
-  # CI. scripts/pulumi resolves the stack passphrase from 1Password for the
-  # one command and targets $STACK (default dev). Arguments after `--` pass
-  # through to Pulumi.
+  # CI. scripts/pulumi installs node_modules if stale, resolves the stack
+  # passphrase from 1Password for the one command and targets $STACK
+  # (default dev). Arguments after `--` pass through to Pulumi.
   preview:
     command: 'scripts/pulumi preview'
     options:

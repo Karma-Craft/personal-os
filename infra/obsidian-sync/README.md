@@ -49,14 +49,16 @@ preview first.
 From the repo root, inside `devenv shell`:
 
 ```sh
+moon run obsidian-sync:install   # npm ci if node_modules is stale; typecheck runs it
 moon run obsidian-sync:preview   # read-only diff against the live stack
 moon run obsidian-sync:up        # shows the preview, then asks before applying
 moon run obsidian-sync:outputs   # stack outputs; none of them is secret
 ```
 
-Moon installs `node_modules` before any task when it is missing or the
-lockfile changed (`npm install` locally, `npm ci` in CI), through the
-JavaScript toolchain in `.moon/toolchains.yml`.
+The `install` task and `scripts/pulumi` both run
+[`scripts/npm-install-if-stale.sh`](../../scripts/npm-install-if-stale.sh),
+which runs `npm ci` only when `node_modules` is missing or older than
+`package.json` or `package-lock.json`.
 
 The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and never
 run in CI. They target the `dev` stack unless `STACK` is set, and pass
@@ -138,5 +140,5 @@ that would replace the protected bucket.
 moon run obsidian-sync:typecheck
 ```
 
-Moon installs `node_modules` if needed, then runs `tsc --noEmit`. It touches
+This runs `npm ci` if `node_modules` is stale, then `tsc --noEmit`. It touches
 no cloud resources.
