@@ -111,7 +111,8 @@ STACK=disposable moon run obsidian-sync:preview
 ```
 
 Its keys land in the 1Password item `obsidian-sync-disposable S3 access key`.
-Give it its own LiveSync passphrase too. Never change `namePrefix` on `dev`: that would replace the protected bucket.
+Give it its own LiveSync passphrase too. Never change `namePrefix` on `dev`:
+that would replace the protected bucket.
 
 ## Gotchas
 
@@ -125,6 +126,8 @@ Give it its own LiveSync passphrase too. Never change `namePrefix` on `dev`: tha
   `pulumi destroy` and any change that replaces or deletes them fail on
   purpose. The bucket holds the only remote copy of the vault's LiveSync data.
 - **Pulumi state holds the secret key**, encrypted with the stack passphrase.
+- **Old object versions are kept forever until MIT-160 adds a lifecycle
+  rule;** storage grows with churn.
 - **`op run` output masking breaks `up`'s prompt,** so `scripts/pulumi` runs
   `op run --no-masking`. Never add `--show-secrets` to a task: Moon writes task
   output to `.moon/cache/states/`.
