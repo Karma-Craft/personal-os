@@ -36,7 +36,10 @@ export interface MockStackOptions {
     string,
     (resource: RegisteredResource, config: StackConfig) => { id?: string; state?: Inputs }
   >;
-  /** Provider function results by token. An unmocked call throws. */
+  /**
+   * Provider function results by token. An unmocked call fails, and
+   * `runMockedStack` then rejects with `calls with no mock: <tokens>`.
+   */
   calls?: Record<string, (inputs: Inputs, config: StackConfig) => Inputs>;
 }
 
@@ -75,6 +78,7 @@ export async function runMockedStack<T>(
     options.config ?? {},
   );
   const registered: RegisteredResource[] = [];
+  const unmocked = new Set<string>();
 
   await pulumi.runtime.setMocks(
     {
@@ -89,7 +93,13 @@ export async function runMockedStack<T>(
       },
       call: ({ token, inputs }) => {
         const call = options.calls?.[token];
-        if (!call) throw new Error(`call ${token} has no mock`);
+        if (!call) {
+          unmocked.add(token);
+          // Pulumi rethrows a failed invoke as `new Error(err.details)`, so
+          // the message must also be in `details` to survive.
+          const message = `call ${token} has no mock`;
+          throw Object.assign(new Error(message), { details: message });
+        }
         return call(inputs, config);
       },
     },
@@ -102,6 +112,11 @@ export async function runMockedStack<T>(
   // Drains the queue of pending resource registrations. Nothing registers
   // after this, so the registry below is complete.
   await pulumi.runtime.disconnect();
+  // A failed call otherwise surfaces only as rejected outputs, far from the
+  // cause. Fail the run itself, so `beforeAll` names each missing mock.
+  if (unmocked.size > 0) {
+    throw new Error(`calls with no mock: ${[...unmocked].toSorted().join(", ")}`);
+  }
 
   return {
     program,
