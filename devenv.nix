@@ -8,6 +8,11 @@
     pkgs.cargo
     pkgs.rustfmt
     pkgs.clippy
+    # The CLI plus the Node.js language host only. pulumi-bin bundles every
+    # provider plugin and fills CI runner disks; Pulumi fetches the AWS
+    # plugin that package.json pins instead.
+    pkgs.pulumi
+    pkgs.pulumiPackages.pulumi-nodejs
   ];
 
   profiles = {

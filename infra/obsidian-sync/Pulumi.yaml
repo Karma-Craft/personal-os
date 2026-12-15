@@ -1,0 +1,12 @@
+name: obsidian-sync
+description: S3 bucket and scoped IAM user that sync the Obsidian vault through Self-hosted LiveSync
+backend:
+  url: s3://pulumi-state-786875389117-us-east-2-an?region=us-east-2
+runtime:
+  name: nodejs
+  options:
+    packagemanager: npm
+config:
+  aws:region: us-east-2
+  # Personal-account sign-in through the 1Password desktop app; no token.
+  onepassword:account: my.1password.com

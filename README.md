@@ -27,13 +27,14 @@ Inside the shell, check project discovery:
 moon projects
 ```
 
-Success means the commands exit successfully and Moon lists `vault-access`.
+Success means the commands exit successfully and Moon lists `vault-access`
+and `obsidian-sync`.
 No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.
 
-The locked devenv supplies Moon, Node (including npm), and the Rust tools used
-by `vault-access`. Nix and the devenv
+The locked devenv supplies Moon, Node (including npm), the Rust tools used
+by `vault-access`, and the Pulumi CLI used by `infra/`. Nix and the devenv
 CLI are prerequisites. The private root npm manifest and lockfile pin
 CodeGraph for development only; applications still choose their own runtimes.
 
@@ -69,8 +70,10 @@ the pinned binary from this checkout; no global setup is needed. Use
    [library](libs/README.md) placement rules.
 2. Initialize it with its native tooling and commit its native manifest and
    lockfiles. Each app chooses its stack and runs without booting unrelated apps.
-3. Opt into discovery with a per-project `moon.yml` under `apps/` or `libs/`.
-   The existing marker-based discovery needs no central project list.
+3. Opt into discovery with a per-project `moon.yml` under `apps/`, `libs/` or
+   `infra/`. The existing marker-based discovery needs no central project list.
+   `infra/` holds one Pulumi project per stack family, such as
+   [`obsidian-sync`](infra/obsidian-sync/README.md).
 4. Run `moon projects` again: the new project must appear exactly once.
 
 Native manifests own project dependencies and commands; moon owns discovery,

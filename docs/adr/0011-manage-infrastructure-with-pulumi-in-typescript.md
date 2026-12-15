@@ -9,4 +9,6 @@ Pulumi in TypeScript manages AWS, Tailscale and 1Password items. It keeps state 
 
 ## Consequences
 
-The vault MCP project's S3 bucket and IAM also use Pulumi. Its language and state backend are still undecided, so this ADR does not settle them.
+The vault MCP project's S3 bucket and IAM also use Pulumi.
+
+Update 2026-12-14: the vault project follows this ADR too. [`infra/obsidian-sync`](../../infra/obsidian-sync/README.md) is Pulumi in TypeScript, with state in a versioned S3 bucket in the same account and its passphrase in 1Password. Its README lists the exact names.
