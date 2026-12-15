@@ -40,9 +40,10 @@ preview first.
 - The AWS CLI, signed in with `aws login`.
 - The 1Password desktop app, unlocked, with its CLI integration on, and the
   1Password CLI (`op`). [`scripts/pulumi`](scripts/pulumi) reads the stack
-  passphrase from 1Password for the one command it runs, and the 1Password
-  provider signs in the same way (`onepassword:account` in `Pulumi.yaml`), so
-  no token or exported variable is needed.
+  passphrase from the "Cloud Services" vault for the one command it runs. It
+  signs `op` in to the account named by `onepassword:account` in
+  `Pulumi.yaml`, the same one the 1Password provider uses, so no token or
+  exported variable is needed.
 
 ## Use
 
@@ -71,8 +72,22 @@ moon run obsidian-sync:preview -- --diff
 
 `up` is interactive: answer Pulumi's prompt in the terminal. For anything the
 tasks don't cover, run `scripts/pulumi <command>` from this directory inside
-`devenv shell`. Never export `PULUMI_CONFIG_PASSPHRASE` yourself;
-`scripts/pulumi` refuses to run if it holds an `op://` reference.
+`devenv shell`, with the Pulumi command first. The script:
+
+- adds `--stack "${STACK:-dev}"` only to commands that act on one stack:
+  `preview`, `up`, `refresh`, `destroy`, `cancel`, `import`, `config`, `stack`
+  (bare, or `output`, `export`, `import`, `history`, `tag` and `graph`) and the
+  `state` commands that take a stack. Others, such as `stack ls` or
+  `stack init <name>`, pass through untouched;
+- accepts an explicit `-s` or `--stack` in any form, and stops if it disagrees
+  with `STACK`;
+- refuses `--show-secrets` and `--secrets`. To see a secret, run
+  `op run -- pulumi …` yourself outside Moon, as its error message shows;
+- runs Pulumi with `-C` in this directory, so relative paths you pass resolve
+  from `infra/obsidian-sync`, wherever you run the script.
+
+Never export `PULUMI_CONFIG_PASSPHRASE` yourself; `scripts/pulumi` refuses to
+run if it holds an `op://` reference.
 
 ## Connect LiveSync
 
@@ -107,7 +122,7 @@ lowercase letters, digits or hyphens, so the bucket name fits S3's 63
 characters. From this directory inside `devenv shell`:
 
 ```sh
-STACK=disposable scripts/pulumi stack init
+scripts/pulumi stack init disposable
 STACK=disposable scripts/pulumi config set namePrefix obsidian-sync-disposable
 STACK=disposable moon run obsidian-sync:preview
 ```
@@ -130,9 +145,12 @@ that would replace the protected bucket.
 - **Pulumi state holds the secret key**, encrypted with the stack passphrase.
 - **Old object versions are kept forever until MIT-160 adds a lifecycle
   rule;** storage grows with churn.
-- **`op run` output masking breaks `up`'s prompt,** so `scripts/pulumi` runs
-  `op run --no-masking`. Never add `--show-secrets` to a task: Moon writes task
-  output to `.moon/cache/states/`.
+- **`op run` output masking breaks Pulumi's prompts,** because Pulumi then
+  sees no terminal. Masking only hides the stack passphrase, which Pulumi never
+  prints, so `scripts/pulumi` turns it off for the commands that confirm or open
+  an editor (`up`, `destroy`, `refresh`, `import`, `cancel` and `state`) and
+  keeps it for the rest. Secrets stay out of output because the script refuses
+  `--show-secrets`: Moon writes task output to `.moon/cache/states/`.
 
 ## Check
 
