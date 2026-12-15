@@ -45,7 +45,7 @@ preview first.
 From the repo root, inside `devenv shell`:
 
 ```sh
-moon run obsidian-sync:install   # npm ci; the other tasks run it first
+moon run obsidian-sync:install   # npm ci if node_modules is missing or stale
 moon run obsidian-sync:preview   # read-only diff against the live stack
 moon run obsidian-sync:up        # shows the preview, then asks before applying
 moon run obsidian-sync:outputs   # every stack output, secrets included
@@ -109,25 +109,16 @@ Never change `namePrefix` on `dev`: that would replace the protected bucket.
 
 ## Check
 
-From the repo root, in the devenv shell:
+From the repo root, inside `devenv shell`:
 
 ```sh
-moon run obsidian-sync:format obsidian-sync:lint obsidian-sync:typecheck obsidian-sync:test
+moon run :format :lint :test
 ```
 
-| Task        | Runs                     | Checks                               |
-| ----------- | ------------------------ | ------------------------------------ |
-| `format`    | `oxfmt --check .`        | oxfmt's default style                |
-| `lint`      | `oxlint --deny-warnings` | `.oxlintrc.json`; any warning fails  |
-| `typecheck` | `tsc --noEmit`           | TypeScript types                     |
-| `test`      | `vitest run`             | `index.test.ts` against Pulumi mocks |
-
-The tests run the program with `pulumi.runtime.setMocks`, so they need no AWS
-credentials, state or passphrase. They fail if the CORS origins or methods
-change, if the IAM policy gains or loses an action or uses a wildcard, if a
-public access block or versioning is turned off, if the bucket name or
-namespace changes, or if the secret access key stops being a secret.
-
-Run `npx oxfmt .` to fix formatting. CI runs the same tasks in the
-`obsidian-sync` job. `typecheck` runs `npm ci` first if needed. None of them
-touch cloud resources; they don't replace reading the preview before an `up`.
+This is what the pre-push hook and CI run. It installs npm dependencies when
+needed, and `lint` runs `typecheck` first. The tests run the program against
+Pulumi mocks with the committed `dev` config, so they need no AWS credentials,
+state or passphrase; see `index.test.ts` for what they cover and
+`test/pulumi-mocks.ts` for the helper. Run `npx oxfmt .` here to fix
+formatting. None of these checks touch cloud resources, so they don't replace
+reading the preview before an `up`.
