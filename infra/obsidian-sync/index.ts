@@ -3,11 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 
 // Origins Obsidian uses: desktop, iOS (Capacitor) and Android (Capacitor).
 // Without them, the browser-side S3 calls from mobile fail CORS checks.
-const livesyncOrigins = [
-  "app://obsidian.md",
-  "capacitor://localhost",
-  "http://localhost",
-];
+const livesyncOrigins = ["app://obsidian.md", "capacitor://localhost", "http://localhost"];
 
 // The bucket holds the only remote copy of the encrypted LiveSync journals,
 // so Pulumi refuses to delete it.
