@@ -1,0 +1,10 @@
+$schema: 'https://moonrepo.dev/schemas/tasks.json'
+
+# Changes to the shared toolchain or to CI itself re-run every project's
+# Checks under `moon run --affected`, not only the projects whose files changed.
+implicitInputs:
+  - '/devenv.nix'
+  - '/devenv.lock'
+  - '/devenv.yaml'
+  - '/.moon/**/*.yml'
+  - '/.github/workflows/ci.yml'
