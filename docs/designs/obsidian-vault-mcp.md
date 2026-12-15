@@ -87,6 +87,10 @@ with Pulumi in TypeScript ([ADR-0011](../adr/0011-manage-infrastructure-with-pul
 - **IAM user**, named after the prefix, with one inline policy: list the
   bucket, and get, put and delete its objects. It covers the whole bucket, not a
   key prefix. One access key, shared by the devices for now.
+- **1Password item**, managed by the stack, holding the connection values
+  (endpoint, region, bucket) and the access key. Devices copy them from it,
+  as the infra README's [Connect LiveSync](../../infra/obsidian-sync/README.md#connect-livesync)
+  section describes.
 - **Pulumi state** in a separate, versioned S3 bucket in the same account.
 
 The [infra README](../../infra/obsidian-sync/README.md) lists the exact names.
