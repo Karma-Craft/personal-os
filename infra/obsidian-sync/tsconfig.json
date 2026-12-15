@@ -11,5 +11,5 @@
     "noUnusedParameters": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "test/**/*.ts"]
+  "include": ["*.ts", "scripts/**/*.ts", "test/**/*.ts"]
 }
