@@ -11,5 +11,5 @@
     "noUnusedParameters": true,
     "skipLibCheck": true
   },
-  "files": ["index.ts", "index.test.ts", "test/pulumi-mocks.ts"]
+  "include": ["*.ts", "test/**/*.ts"]
 }
