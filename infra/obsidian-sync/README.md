@@ -93,8 +93,25 @@ every device right after; until then, their sync fails.
 
 ## Check
 
+From the repo root, in the devenv shell, after `npm ci` in this directory:
+
 ```sh
-moon run obsidian-sync:typecheck
+moon run obsidian-sync:format obsidian-sync:lint obsidian-sync:typecheck obsidian-sync:test
 ```
 
-This runs `tsc --noEmit` and touches no cloud resources.
+| Task        | Runs                     | Checks                               |
+| ----------- | ------------------------ | ------------------------------------ |
+| `format`    | `oxfmt --check .`        | oxfmt's default style                |
+| `lint`      | `oxlint --deny-warnings` | `.oxlintrc.json`; any warning fails  |
+| `typecheck` | `tsc --noEmit`           | TypeScript types                     |
+| `test`      | `vitest run`             | `index.test.ts` against Pulumi mocks |
+
+The tests run the program with `pulumi.runtime.setMocks`, so they need no AWS
+credentials, state or passphrase. They fail if the CORS origins or methods
+change, if the IAM policy gains or loses an action or uses a wildcard, if a
+public access block or versioning is turned off, if the bucket name or
+namespace changes, or if the secret access key stops being a secret.
+
+Run `npx oxfmt .` to fix formatting. CI runs the same tasks in the
+`obsidian-sync` job. None of them touch cloud resources; they don't replace
+reading `op run -- pulumi preview` before an `up`.
