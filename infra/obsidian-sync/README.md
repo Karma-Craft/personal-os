@@ -118,7 +118,7 @@ moon run obsidian-sync:up -- --replace 'urn:pulumi:dev::obsidian-sync::aws:iam/a
 
 Pulumi creates the new key, updates the 1Password item, then deletes the old
 key. Update the secret on every device right after; until then, their sync
-fails. Last rotated 2026-12-15.
+fails.
 
 ## Add a stack
 
