@@ -2,6 +2,8 @@ projects:
   - 'apps/**/moon.yml'
   - 'libs/**/moon.yml'
   - 'infra/**/moon.yml'
+  # The repo's own tooling scripts, so their Checks run like any project's.
+  - 'scripts/moon.yml'
 
 vcs:
   defaultBranch: main

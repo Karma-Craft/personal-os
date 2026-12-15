@@ -1,0 +1,13 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# The repo's tooling scripts. Projects' Checks run some of them, so a change
+# here also affects those projects (see .moon/tasks/all.yml).
+project:
+  name: scripts
+
+tasks:
+  # Every shell script here, including new ones. The shell expands the glob.
+  lint:
+    script: 'shellcheck *.sh'
+    inputs:
+      - '*.sh'

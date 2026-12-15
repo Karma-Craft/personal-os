@@ -4,6 +4,8 @@
     pkgs.moon
     pkgs.nodejs
     pkgs.rtk
+    # Lints the repo's shell scripts.
+    pkgs.shellcheck
     pkgs.rustc
     pkgs.cargo
     pkgs.rustfmt
