@@ -5,11 +5,18 @@ import * as pulumi from "@pulumi/pulumi";
 // Prefixes the bucket and IAM user names, so another stack (a disposable
 // vault, say) gets its own bucket and keys. `dev` uses the default. The limit
 // keeps the bucket name, <prefix>-<account>-<region>-an, within S3's 63
-// characters.
+// characters. S3 also reserves some bucket-name prefixes.
 const prefix = new pulumi.Config().get("namePrefix") ?? "obsidian-sync";
+const reservedPrefixes = ["xn--", "sthree-", "amzn-s3-demo-"];
 if (!/^[a-z0-9][a-z0-9-]{0,36}$/.test(prefix)) {
   throw new Error(
     `namePrefix "${prefix}" is invalid: use 1 to 37 lowercase letters, digits or hyphens, starting with a letter or digit.`,
+  );
+}
+const reserved = reservedPrefixes.find((p) => prefix.startsWith(p));
+if (reserved) {
+  throw new Error(
+    `namePrefix "${prefix}" is invalid: S3 reserves bucket names starting with "${reserved}".`,
   );
 }
 

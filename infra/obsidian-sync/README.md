@@ -119,7 +119,8 @@ The `namePrefix` config (default `obsidian-sync`) names the bucket, the IAM
 user and its path. A new stack with its own prefix gets its own bucket and
 keys, for example a **Disposable vault**. `namePrefix` must be 1 to 37
 lowercase letters, digits or hyphens, so the bucket name fits S3's 63
-characters. From this directory inside `devenv shell`:
+characters, and must not start with a prefix S3 reserves (`xn--`, `sthree-`
+or `amzn-s3-demo-`). From this directory inside `devenv shell`:
 
 ```sh
 scripts/pulumi stack init disposable
