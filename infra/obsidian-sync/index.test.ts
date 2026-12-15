@@ -1,9 +1,14 @@
-import * as pulumi from "@pulumi/pulumi";
-import { beforeAll, describe, expect, it } from "vitest";
-import { type Inputs, type MockedStack, outputValue, runMockedStack } from "./test/pulumi-mocks";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  type Inputs,
+  type MockedStack,
+  outputValue,
+  runMockedStack,
+  secretInput,
+} from "./test/pulumi-mocks";
 
-// Runs the program with the committed `dev` stack config against Pulumi mocks.
 const accountId = "123456789012";
+const vaultUuid = "mock-vault-uuid";
 
 const types = {
   bucket: "aws:s3/bucket:Bucket",
@@ -13,17 +18,21 @@ const types = {
   user: "aws:iam/user:User",
   userPolicy: "aws:iam/userPolicy:UserPolicy",
   accessKey: "aws:iam/accessKey:AccessKey",
+  item: "onepassword:index/item:Item",
 };
 
 let stack: MockedStack<typeof import("./index")>;
 let bucketName: string;
 let bucketArn: string;
 
-beforeAll(async () => {
-  stack = await runMockedStack(
+// Runs the program against Pulumi mocks with the committed `dev` stack
+// config, plus any overrides.
+function runDev(overrides?: Record<string, string>) {
+  return runMockedStack(
     {
       projectDir: __dirname,
       stack: "dev",
+      config: overrides,
       state: {
         [types.bucket]: ({ inputs }, config) => ({
           id: inputs.bucket,
@@ -41,11 +50,20 @@ beforeAll(async () => {
           region: config["aws:region"],
           name: config["aws:region"],
         }),
+        // Only the vault the program names resolves.
+        "onepassword:index/getVault:getVault": ({ name }) => {
+          if (name !== "Cloud Services") throw new Error(`no mock vault ${name}`);
+          return { name, uuid: vaultUuid, description: "" };
+        },
       },
     },
     // index.ts registers resources on import, so import it after the mocks.
     () => import("./index"),
   );
+}
+
+beforeAll(async () => {
+  stack = await runDev();
   bucketName = `obsidian-sync-${accountId}-${stack.config["aws:region"]}-an`;
   bucketArn = `arn:aws:s3:::${bucketName}`;
 });
@@ -63,6 +81,18 @@ function policyStatementsBySid(): Map<string, Inputs> {
   return bySid;
 }
 
+function liveSyncFields(): Map<string, Inputs> {
+  const { value: sections } = secretInput(
+    stack.resource(types.item, "obsidian-sync-access-key").sections,
+  );
+  expect(sections).toHaveLength(1);
+  expect(sections[0].label).toBe("LiveSync");
+  const fields: Inputs[] = sections[0].fields;
+  const byLabel = new Map(fields.map((field) => [field.label, field]));
+  expect(byLabel.size, "every field has its own label").toBe(fields.length);
+  return byLabel;
+}
+
 describe("stack", () => {
   it("registers exactly the expected resources", () => {
     // A new resource, such as a policy attachment, a bucket policy or a
@@ -71,6 +101,7 @@ describe("stack", () => {
       [
         `${types.accessKey}::obsidian-sync`,
         `${types.bucket}::obsidian-sync`,
+        `${types.item}::obsidian-sync-access-key`,
         `${types.cors}::obsidian-sync`,
         `${types.publicAccessBlock}::obsidian-sync`,
         `${types.versioning}::obsidian-sync`,
@@ -81,7 +112,9 @@ describe("stack", () => {
   });
 
   it("keeps today's names with the dev config", async () => {
-    expect(stack.config).toEqual({ "aws:region": "us-east-2" });
+    // Only the config the names depend on: dev keeps the default namePrefix.
+    expect(stack.config["aws:region"]).toBe("us-east-2");
+    expect(stack.config).not.toHaveProperty(["obsidian-sync:namePrefix"]);
     expect(stack.resource(types.bucket, "obsidian-sync").bucket).toBe(
       `obsidian-sync-${accountId}-us-east-2-an`,
     );
@@ -165,8 +198,85 @@ describe("IAM policy", () => {
   });
 });
 
+describe("1Password item", () => {
+  it("lives in the Cloud Services vault under the stack's title", () => {
+    expect(stack.resource(types.item, "obsidian-sync-access-key")).toMatchObject({
+      vault: vaultUuid,
+      title: "obsidian-sync-dev S3 access key",
+      category: "secure_note",
+    });
+  });
+
+  it("holds the access key's secret as a concealed field", () => {
+    expect(liveSyncFields().get("secret access key")).toEqual({
+      label: "secret access key",
+      type: "CONCEALED",
+      value: "mock-secret",
+    });
+  });
+
+  it("keeps the secret a Pulumi secret", () => {
+    const { sections } = stack.resource(types.item, "obsidian-sync-access-key");
+    expect(secretInput(sections).secret).toBe(true);
+  });
+
+  it("holds the other LiveSync connection values in plain fields", () => {
+    const fields = liveSyncFields();
+    expectExactly(
+      [...fields.keys()],
+      ["endpoint", "region", "bucket", "access key ID", "secret access key"],
+    );
+    expect(fields.get("endpoint")?.value).toBe("https://s3.us-east-2.amazonaws.com");
+    expect(fields.get("bucket")?.value).toBe(bucketName);
+    expect(fields.get("access key ID")?.value).toBe("AKIAMOCK");
+  });
+});
+
 describe("outputs", () => {
-  it("exports the secret access key as a secret", async () => {
-    expect(await pulumi.isSecret(stack.program.secretAccessKey)).toBe(true);
+  it("exports exactly the non-secret outputs", () => {
+    // A new export, such as the secret access key, fails here.
+    expectExactly(Object.keys(stack.program), [
+      "accessKeyId",
+      "accessKeyItemRef",
+      "bucketName",
+      "bucketRegion",
+      "endpoint",
+      "userName",
+    ]);
+    expect(stack.program).not.toHaveProperty("secretAccessKey");
+  });
+
+  it("points at the 1Password item", async () => {
+    expect(await outputValue(stack.program.accessKeyItemRef)).toBe(
+      "op://Cloud Services/obsidian-sync-dev S3 access key",
+    );
+  });
+});
+
+// Each run below imports index.ts afresh; see runMockedStack.
+describe("namePrefix", () => {
+  it.each(["a", "obsidian-sync-disposable", "0-vault", "a".repeat(37)])(
+    "accepts %s and names the bucket and user with it",
+    async (namePrefix) => {
+      vi.resetModules();
+      const run = await runDev({ namePrefix });
+      expect(run.resource(types.bucket, "obsidian-sync").bucket).toBe(
+        `${namePrefix}-${accountId}-us-east-2-an`,
+      );
+      expect(run.resource(types.user, "obsidian-sync")).toMatchObject({
+        name: namePrefix,
+        path: `/${namePrefix}/`,
+      });
+    },
+  );
+
+  it.each([
+    ["uppercase", "Obsidian-sync"],
+    ["too long", "a".repeat(38)],
+    ["a leading hyphen", "-obsidian-sync"],
+    ["an underscore", "obsidian_sync"],
+  ])("rejects %s at load time", async (_, namePrefix) => {
+    vi.resetModules();
+    await expect(runDev({ namePrefix })).rejects.toThrow(/namePrefix .* is invalid/);
   });
 });
