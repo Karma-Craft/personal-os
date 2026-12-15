@@ -8,8 +8,9 @@
     pkgs.cargo
     pkgs.rustfmt
     pkgs.clippy
-    # Source-built CLI (~185 MB) plus the Node.js language host. pulumi-bin
-    # bundles every provider plugin (~4.9 GB) and fills CI runner disks.
+    # The CLI plus the Node.js language host only. pulumi-bin bundles every
+    # provider plugin and fills CI runner disks; Pulumi fetches the AWS
+    # plugin that package.json pins instead.
     pkgs.pulumi
     pkgs.pulumiPackages.pulumi-nodejs
   ];
@@ -26,9 +27,6 @@
 
   env.CODEGRAPH_DIR = ".codegraph";
   env.CODEGRAPH_TELEMETRY = "0";
-  # A 1Password reference, not the passphrase. Run Pulumi as `op run -- pulumi …`
-  # so 1Password resolves it for that one command.
-  env.PULUMI_CONFIG_PASSPHRASE = "op://Cloud Services/pulumi-passphrase-personal-os/password";
 
   enterShell = ''
     if [[ $- == *i* && -z "''${CI:-}" ]]; then

@@ -1,5 +1,7 @@
 name: obsidian-sync
 description: S3 bucket and scoped IAM user that sync the Obsidian vault through Self-hosted LiveSync
+backend:
+  url: s3://pulumi-state-786875389117-us-east-2-an?region=us-east-2
 runtime:
   name: nodejs
   options:

@@ -4,5 +4,45 @@ project:
   name: obsidian-sync
 
 tasks:
+  install:
+    command: 'npm ci'
+    inputs:
+      - 'package.json'
+      - 'package-lock.json'
+    options:
+      cache: local
   typecheck:
     command: 'npm run typecheck'
+    deps:
+      - 'install'
+
+  # Cloud tasks read or change live AWS, so they never run in CI. 1Password
+  # resolves the stack passphrase for this one command; it is never stored.
+  preview:
+    command: 'op run -- pulumi preview --stack dev'
+    deps:
+      - 'install'
+    env:
+      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    options:
+      cache: false
+      runInCI: false
+  # An Operation: Pulumi shows the preview and asks before applying.
+  up:
+    command: 'op run -- pulumi up --stack dev'
+    deps:
+      - 'install'
+    env:
+      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    options:
+      cache: false
+      interactive: true
+      runInCI: false
+  # Prints every output, secrets included, for LiveSync's settings.
+  outputs:
+    command: 'op run -- pulumi stack output --show-secrets --stack dev'
+    env:
+      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    options:
+      cache: false
+      runInCI: false
