@@ -1,0 +1,8 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+project:
+  name: obsidian-sync
+
+tasks:
+  typecheck:
+    command: 'npm run typecheck'

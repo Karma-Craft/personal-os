@@ -1,0 +1,16 @@
+{
+  "name": "obsidian-sync",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pulumi/aws": "7.56.0",
+    "@pulumi/pulumi": "3.280.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

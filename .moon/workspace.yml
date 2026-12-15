@@ -1,6 +1,7 @@
 projects:
   - 'apps/**/moon.yml'
   - 'libs/**/moon.yml'
+  - 'infra/**/moon.yml'
 
 vcs:
   defaultBranch: main

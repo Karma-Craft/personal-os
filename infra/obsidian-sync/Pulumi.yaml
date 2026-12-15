@@ -1,0 +1,8 @@
+name: obsidian-sync
+description: S3 bucket and scoped IAM user that sync the Obsidian vault through Self-hosted LiveSync
+runtime:
+  name: nodejs
+  options:
+    packagemanager: npm
+config:
+  aws:region: us-east-2
