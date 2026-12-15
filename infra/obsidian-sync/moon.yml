@@ -10,7 +10,7 @@ tasks:
   typecheck:
     command: 'npm run typecheck'
 
-  # Cloud tasks read or change live AWS, so they never run in CI. 1Password
+  # Cloud tasks read or change live AWS and 1Password, so they never run in CI. 1Password
   # resolves the stack passphrase for this one command; it is never stored.
   preview:
     command: 'op run -- pulumi preview --stack dev'
@@ -28,9 +28,9 @@ tasks:
       cache: false
       interactive: true
       runInCI: false
-  # Prints every output, secrets included, for LiveSync's settings.
+  # Non-secret outputs only. The access key's secret lives in 1Password.
   outputs:
-    command: 'op run -- pulumi stack output --show-secrets --stack dev'
+    command: 'op run -- pulumi stack output --stack dev'
     env:
       PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
     options:

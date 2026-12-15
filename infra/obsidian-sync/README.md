@@ -22,7 +22,9 @@ The `dev` stack is live (created 2026-12-14). It manages, in `us-east-2`:
   so desktop and mobile Obsidian can reach it;
 - the IAM user `obsidian-sync`, allowed to list the bucket and get, put and
   delete its objects;
-- one access key for that user, exported as a secret.
+- one access key for that user, stored with LiveSync's other connection
+  values in the 1Password item `obsidian-sync-dev S3 access key` (vault
+  "Cloud Services").
 
 State lives in the versioned bucket `pulumi-state-786875389117-us-east-2-an`.
 `Pulumi.yaml` pins that backend, so no `pulumi login` is needed.
@@ -36,9 +38,11 @@ preview first.
   and its Node.js language host. Pulumi downloads the AWS plugin version pinned
   in `package.json`.
 - The AWS CLI, signed in with `aws login`.
-- The 1Password CLI (`op`), signed in. The cloud tasks below read the stack
-  passphrase from `op://Cloud Services/pulumi-passphrase-personal-os/password`
-  for the one command they run.
+- The 1Password desktop app, unlocked, with its CLI integration on, and the
+  1Password CLI (`op`). The cloud tasks below read the stack passphrase from
+  `op://Cloud Services/pulumi-passphrase-personal-os/password` for the one
+  command they run, and the 1Password provider signs in the same way
+  (`onepassword:account` in `Pulumi.yaml`), so no token is needed.
 
 ## Use
 
@@ -47,7 +51,7 @@ From the repo root, inside `devenv shell`:
 ```sh
 moon run obsidian-sync:preview   # read-only diff against the live stack
 moon run obsidian-sync:up        # shows the preview, then asks before applying
-moon run obsidian-sync:outputs   # every stack output, secrets included
+moon run obsidian-sync:outputs   # stack outputs; none of them is secret
 ```
 
 Moon installs `node_modules` before any task when it is missing or the
@@ -59,9 +63,11 @@ run in CI. `up` is interactive: answer Pulumi's prompt in the terminal.
 
 ## Connect LiveSync
 
-In each device's LiveSync settings, choose Object Storage (S3) and copy these
-values from `moon run obsidian-sync:outputs`: `endpoint`, `bucketRegion`,
-`bucketName`, `accessKeyId` and `secretAccessKey`.
+In each device's LiveSync settings, choose Object Storage (S3) and copy the
+values from the 1Password item `obsidian-sync-dev S3 access key` in the
+"Cloud Services" vault (the `accessKeyItemRef` output): `endpoint`, `region`,
+`bucket`, `access key ID` and `secret access key`, all in its LiveSync
+section. The secret never appears in stack outputs or task logs.
 
 Leave **Folder Prefix** blank, or set any prefix: the policy covers the whole
 bucket. Set an end-to-end encryption passphrase and keep it in 1Password.
@@ -77,8 +83,9 @@ PULUMI_CONFIG_PASSPHRASE='op://Cloud Services/pulumi-passphrase-personal-os/pass
   --replace 'urn:pulumi:dev::obsidian-sync::aws:iam/accessKey:AccessKey::obsidian-sync'
 ```
 
-Pulumi creates the new key, then deletes the old one. Update the secret on
-every device right after; until then, their sync fails.
+Pulumi creates the new key, updates the 1Password item, then deletes the old
+key. Update the secret on every device right after; until then, their sync
+fails. Last rotated 2026-12-15.
 
 ## Add a stack
 
@@ -94,6 +101,7 @@ pulumi config set namePrefix obsidian-sync-disposable --stack disposable
 op run -- pulumi preview --stack disposable
 ```
 
+Its keys land in the 1Password item `obsidian-sync-disposable S3 access key`.
 Give it its own LiveSync passphrase too. The Moon tasks target `dev` only.
 Never change `namePrefix` on `dev`: that would replace the protected bucket.
 
@@ -109,6 +117,8 @@ Never change `namePrefix` on `dev`: that would replace the protected bucket.
   `pulumi destroy` and any change that replaces or deletes them fail on
   purpose. The bucket holds the only remote copy of the vault's LiveSync data.
 - **Pulumi state holds the secret key**, encrypted with the stack passphrase.
+- **Never add `--show-secrets` to a task.** Moon writes task output to
+  `.moon/cache/states/`.
 
 ## Check
 

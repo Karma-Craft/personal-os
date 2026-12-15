@@ -1,3 +1,4 @@
+import * as onepassword from "@1password/pulumi-onepassword";
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 
@@ -89,10 +90,38 @@ new aws.iam.UserPolicy("obsidian-sync-bucket-access", {
 });
 
 const accessKey = new aws.iam.AccessKey("obsidian-sync", { user: user.name });
+export const endpoint = pulumi.interpolate`https://s3.${bucket.region}.amazonaws.com`;
+
+// Devices copy LiveSync's settings from this item, so the secret never passes
+// through stack outputs or task logs. The provider signs in through the
+// 1Password desktop app (`onepassword:account` in Pulumi.yaml).
+const vaultName = "Cloud Services";
+const vault = onepassword.getVaultOutput({ name: vaultName });
+const accessKeyItem = new onepassword.Item("obsidian-sync-access-key", {
+  vault: vault.uuid,
+  title: `obsidian-sync-${pulumi.getStack()} S3 access key`,
+  category: "secure_note",
+  sections: [
+    {
+      label: "LiveSync",
+      fields: [
+        { label: "endpoint", type: "URL", value: endpoint },
+        { label: "region", type: "STRING", value: bucket.region },
+        { label: "bucket", type: "STRING", value: bucket.bucket },
+        { label: "access key ID", type: "STRING", value: accessKey.id },
+        {
+          label: "secret access key",
+          type: "CONCEALED",
+          value: pulumi.secret(accessKey.secret),
+        },
+      ],
+    },
+  ],
+});
 
 export const bucketName = bucket.bucket;
 export const bucketRegion = bucket.region;
-export const endpoint = pulumi.interpolate`https://s3.${bucket.region}.amazonaws.com`;
 export const userName = user.name;
 export const accessKeyId = accessKey.id;
-export const secretAccessKey = pulumi.secret(accessKey.secret);
+// Where LiveSync's settings live, as `op://<vault>/<item>`.
+export const accessKeyItemRef = pulumi.interpolate`op://${vaultName}/${accessKeyItem.title}`;
