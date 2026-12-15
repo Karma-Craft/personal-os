@@ -4,23 +4,33 @@ project:
   name: obsidian-sync
 
 tasks:
+  # Every other task depends on this, so a fresh clone needs no manual
+  # `npm ci`. npm writes node_modules/.package-lock.json last, so it is newer
+  # than both manifests only after a complete install of the current lockfile;
+  # a missing or stale node_modules reinstalls. Moon's output cache can't do
+  # this: its archives turn node_modules/.bin symlinks into broken copies.
   install:
-    command: 'npm ci'
-    inputs:
-      - 'package.json'
-      - 'package-lock.json'
+    script: '[ node_modules/.package-lock.json -nt package-lock.json ] && [ node_modules/.package-lock.json -nt package.json ] || npm ci --no-audit --no-fund'
     options:
-      cache: local
+      cache: false
   format:
     command: 'npm run format'
+    deps:
+      - 'install'
+  # Lint depends on typecheck, so `moon run :format :lint :test` covers types.
   lint:
     command: 'npm run lint'
+    deps:
+      - 'install'
+      - 'typecheck'
   typecheck:
     command: 'npm run typecheck'
     deps:
       - 'install'
   test:
     command: 'npm run test'
+    deps:
+      - 'install'
     options:
       cache: false
 
