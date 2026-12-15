@@ -5,6 +5,10 @@ import * as pulumi from "@pulumi/pulumi";
 // Without them, the browser-side S3 calls from mobile fail CORS checks.
 const livesyncOrigins = ["app://obsidian.md", "capacitor://localhost", "http://localhost"];
 
+// Prefixes the bucket and IAM user names, so another stack (a disposable
+// vault, say) gets its own bucket and keys. `dev` uses the default.
+const prefix = new pulumi.Config().get("namePrefix") ?? "obsidian-sync";
+
 // The bucket holds the only remote copy of the encrypted LiveSync journals,
 // so Pulumi refuses to delete it.
 // The account's service control policy only allows buckets in the
@@ -14,25 +18,35 @@ const region = aws.getRegionOutput().region;
 const bucket = new aws.s3.Bucket(
   "obsidian-sync",
   {
-    bucket: pulumi.interpolate`obsidian-sync-${accountId}-${region}-an`,
+    bucket: pulumi.interpolate`${prefix}-${accountId}-${region}-an`,
     bucketNamespace: "account-regional",
     forceDestroy: false,
   },
   { protect: true },
 );
 
-new aws.s3.BucketPublicAccessBlock("obsidian-sync", {
-  bucket: bucket.id,
-  blockPublicAcls: true,
-  blockPublicPolicy: true,
-  ignorePublicAcls: true,
-  restrictPublicBuckets: true,
-});
+// Losing either would expose the vault or drop its version history, so
+// Pulumi refuses to delete them too.
+new aws.s3.BucketPublicAccessBlock(
+  "obsidian-sync",
+  {
+    bucket: bucket.id,
+    blockPublicAcls: true,
+    blockPublicPolicy: true,
+    ignorePublicAcls: true,
+    restrictPublicBuckets: true,
+  },
+  { protect: true },
+);
 
-new aws.s3.BucketVersioning("obsidian-sync", {
-  bucket: bucket.id,
-  versioningConfiguration: { status: "Enabled" },
-});
+new aws.s3.BucketVersioning(
+  "obsidian-sync",
+  {
+    bucket: bucket.id,
+    versioningConfiguration: { status: "Enabled" },
+  },
+  { protect: true },
+);
 
 new aws.s3.BucketCorsConfiguration("obsidian-sync", {
   bucket: bucket.id,
@@ -48,8 +62,8 @@ new aws.s3.BucketCorsConfiguration("obsidian-sync", {
 });
 
 const user = new aws.iam.User("obsidian-sync", {
-  name: "obsidian-sync",
-  path: "/obsidian-sync/",
+  name: prefix,
+  path: `/${prefix}/`,
 });
 
 new aws.iam.UserPolicy("obsidian-sync-bucket-access", {

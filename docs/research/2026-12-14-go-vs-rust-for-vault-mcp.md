@@ -111,7 +111,8 @@ What this shows:
 - Both reject every escape I tried through symlinks and `..`.
 - Both accept a hard link to an outside file. The server must check `nlink == 1` after
   open (MIT-99 already asks for this).
-- Both accept dot names. The server must hide them (ADR-0003 rule).
+- Both accept dot names. The server must hide them (the design's
+  [path rules](../designs/obsidian-vault-mcp.md#tools) reject hidden entries).
 - Both need app code for special files. Check file type before open.
 
 Where they differ. Rust's `cap-std` on Linux 5.6+ asks the kernel to refuse any escape
@@ -264,8 +265,7 @@ What would change the recommendation:
 
 ## Probes run (scratchpad only, not in the repo)
 
-Scratchpad root: `/tmp/claude-1000/-home-mitra-Documents-projects-personal-os/c56dcf66-8034-443f-9057-5bbca03dca58/scratchpad/go-vs-rust/`.
-It may be cleared. Contents:
+The probes ran in a scratchpad outside the repo (not kept). Contents:
 
 - `toolchain/go`: Go 1.27.5 linux/amd64, downloaded from `https://go.dev/dl/go1.27.5.linux-amd64.tar.gz`.
   SHA-256 matched Go's JSON index (`174b28ea…ff91`).

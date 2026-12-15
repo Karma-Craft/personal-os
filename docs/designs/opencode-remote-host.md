@@ -117,7 +117,7 @@ The host concentrates secrets: AI provider API keys, a GitHub fine-grained token
 
 **Pulumi in TypeScript** manages AWS, Tailscale and 1Password items. CloudFormation was considered and rejected: Pulumi covers all three providers with one tool and matches the vault MCP project.
 
-- **State:** a self-managed S3 bucket (`pulumi login s3://<bucket>`) with versioning and public access blocked. Both of the owner's machines can use it, and Pulumi's lock files prevent concurrent updates. It costs cents per month (unverified). The owner creates the bucket by hand; the stack it stores doesn't manage it.
+- **State:** a self-managed S3 bucket (`pulumi login s3://<bucket>`) with versioning and public access blocked. Both of the owner's machines can use it, and Pulumi's lock files prevent concurrent updates. It costs cents per month (unverified). The owner creates the bucket by hand; the stack it stores doesn't manage it. The bucket now exists and already holds the vault sync stack; see the [obsidian-sync README](../../infra/obsidian-sync/README.md).
 - **Secrets provider:** a passphrase stored in 1Password and supplied through `op run` as `PULUMI_CONFIG_PASSPHRASE`. Losing it makes the stack's encrypted config unreadable.
 - **AWS** (`@pulumi/aws`): the security group, the instance (encrypted EBS, IMDSv2 only, pinned NixOS AMI), the IAM role for Session Manager and the CloudWatch agent, the Data Lifecycle Manager snapshot policy, CloudWatch alarms and the budget.
 - **Tailscale** (`@pulumi/tailscale`, v0.30.0 as of 2026-12-07): `Acl` for the tailnet policy, `TailnetKey` for a single-use, pre-authorized, tagged auth key, and `DeviceKey` and `DeviceTags` for the server node. `Acl` replaces the **entire** tailnet policy: import the current policy first, then edit it only in this repository. The provider signs in with a Tailscale OAuth client, because API keys expire within 90 days.
@@ -126,7 +126,7 @@ The host concentrates secrets: AI provider API keys, a GitHub fine-grained token
 
 ### Provisioning sequence
 
-1. **By hand, once:** create the state bucket, the `opencode-host` vault, its read-only service account and a Tailscale OAuth client. Store the OAuth client and the Pulumi passphrase in 1Password.
+1. **By hand, once:** create the state bucket (done), the `opencode-host` vault, its read-only service account and a Tailscale OAuth client. Store the OAuth client and the Pulumi passphrase in 1Password.
 2. **First `pulumi up`**, under `op run`: creates the AWS resources and tailnet policy, generates the auth key and OpenCode password, and writes both to 1Password.
 3. **Bootstrap over Session Manager:** place the service-account token in its root-owned file. The host reads the auth key with `op read` and joins the tailnet. Then deploy `cloud-vm` from the PC.
 4. **Second `pulumi up`:** disables key expiry and sets tags on the node, which now exists.
@@ -208,7 +208,7 @@ All decisions are made. Recorded by the owner:
 | Topic | Decision | Date |
 |---|---|---|
 | Hosting | Always-on EC2 instance, Tailscale-only, separate from the vault MCP project | 2026-12-04 |
-| Region | `us-east-1` | 2026-12-07 |
+| Region | `us-east-1`. Recheck before provisioning: the account's SCP was observed to restrict S3 bucket creation to account-regional names in `us-east-2`; whether it also restricts EC2 Regions is unverified. | 2026-12-07 |
 | Instance | x86 `t3.small`; resize to `t3.medium` if needed | 2026-12-07 |
 | Operating system | NixOS: nix-config's `cloud-vm` host plus `hardware-aws.nix` | 2026-12-07 |
 | Egress | Public IPv4, no inbound rules, no NAT gateway | 2026-12-07 |

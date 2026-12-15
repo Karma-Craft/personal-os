@@ -57,14 +57,20 @@ Linear project P-MIT-9. Each stage starts only when the previous one works.
 | Stage | Linear | What it delivers | Vault access |
 |---|---|---|---|
 | 1. Vault sync | MIT-158 | LiveSync on every device against the S3 bucket. Obsidian Sync is cancelled. | Devices only |
-| 2. Local read-only MCP | MIT-38 | The stdio server on a desktop, reading the local vault folder. | Read-only |
+| 2. Local read-only MCP | MIT-38 | The stdio server on a desktop, reading a local vault folder. | Read-only, synthetic vaults only |
 | 3. Remote read-only MCP | MIT-67 | The LiveSync CLI on the remote host keeps a read-only mirror; the server reads it. | Read-only |
 | 4. Edits (later) | MIT-83 | Owner-approved edits through one serialized LiveSync CLI writer. | Create first, then replace and append |
 
 Any access to the **Real vault**, including a read, is an **Operation**: the
-owner starts it explicitly. Rehearse stages 3 and 4 on a **Disposable vault**
-first, with its own bucket or prefix, keys and passphrase. Until the remote host
-exists, stages 1 and 2 run on the owner's own machines
+owner starts it explicitly. Stage 2 runs against synthetic vaults only.
+
+**Gates** before any Real vault read: MIT-86 (containment review), then MIT-87
+(go/no-go).
+
+Rehearse stages 3 and 4 on a **Disposable vault** first: its own bucket, keys
+and passphrase. A second Pulumi stack with its own `namePrefix` creates that
+bucket and IAM user (see the [infra README](../../infra/obsidian-sync/README.md#add-a-stack)).
+Until the remote host exists, stages 1 and 2 run on the owner's own machines
 ([ADR-0004](../adr/0004-vault-mcp-and-remote-host-are-separate-projects.md)).
 
 ## Sync setup
@@ -72,16 +78,18 @@ exists, stages 1 and 2 run on the owner's own machines
 Live since 2026-12-14, created by [`infra/obsidian-sync`](../../infra/obsidian-sync/README.md)
 with Pulumi in TypeScript ([ADR-0011](../adr/0011-manage-infrastructure-with-pulumi-in-typescript.md)):
 
-- **Bucket** `obsidian-sync-786875389117-us-east-2-an` in `us-east-2`. The
+- **Bucket** in `us-east-2`, named `<prefix>-<account>-<region>-an`. The
   account's service control policy only allows account-regional bucket names in
   that region. Versioned, public access blocked, and protected from
-  `pulumi destroy`.
+  `pulumi destroy`, as are its versioning and public-access block.
 - **CORS** for `app://obsidian.md`, `capacitor://localhost` and
   `http://localhost`, so desktop and mobile Obsidian can call S3.
-- **IAM user** `obsidian-sync` with one inline policy: list the bucket, and get,
-  put and delete its objects. It covers the whole bucket, not a prefix. One
-  access key, shared by the devices for now.
-- **Pulumi state** in `pulumi-state-786875389117-us-east-2-an`.
+- **IAM user**, named after the prefix, with one inline policy: list the
+  bucket, and get, put and delete its objects. It covers the whole bucket, not a
+  key prefix. One access key, shared by the devices for now.
+- **Pulumi state** in a separate, versioned S3 bucket in the same account.
+
+The [infra README](../../infra/obsidian-sync/README.md) lists the exact names.
 
 The bucket holds encrypted, chunked LiveSync journals, not plain notes. Only
 LiveSync with the end-to-end passphrase can restore them. Keep the passphrase in
@@ -215,7 +223,7 @@ Rules:
 | Known data-loss issues: CLI `fetch --force` emptying the database, "Auto-Conflict causes lost data", files deleted after rebuilds. | Never force-fetch or rebuild from automation. Keep bucket versioning and a plain-file copy. |
 | Conflict race: a phone edit can land between the writer's first `sync` and `put`. | Base-hash and post-sync checks; automatic merging off; create-only edits first. |
 | Not real-time: Object Storage mode syncs on a schedule or on events. | Claim only `applied_local`. Never claim delivery to other devices. |
-| Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; alarm on unexpected deletions; key readable by the LiveSync user only. Later: per-device keys, prefix scoping, and no delete if LiveSync works without it. |
+| Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; key readable by the LiveSync user only. Later: an alarm on unexpected deletions, per-device keys, prefix scoping, and no delete if LiveSync works without it. |
 | Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent plain-file copy of the vault. |
 | Bidirectional mirror: a stray write to the mirror propagates. | Only the LiveSync user can write to it. |
 | Approval bypass: a durable "Allow always", a permissive policy, or a shell call to the writer skips per-edit approval. | Choose an approval channel the OpenCode user can't bypass, and test bypass attempts before enabling edits. |
