@@ -2,6 +2,17 @@ import * as onepassword from "@1password/pulumi-onepassword";
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 
+// Prefixes the bucket and IAM user names, so another stack (a disposable
+// vault, say) gets its own bucket and keys. `dev` uses the default. The limit
+// keeps the bucket name, <prefix>-<account>-<region>-an, within S3's 63
+// characters.
+const prefix = new pulumi.Config().get("namePrefix") ?? "obsidian-sync";
+if (!/^[a-z0-9][a-z0-9-]{0,36}$/.test(prefix)) {
+  throw new Error(
+    `namePrefix "${prefix}" is invalid: use 1 to 37 lowercase letters, digits or hyphens, starting with a letter or digit.`,
+  );
+}
+
 // Origins Obsidian uses: desktop, iOS (Capacitor) and Android (Capacitor).
 // Without them, the browser-side S3 calls from mobile fail CORS checks.
 const livesyncOrigins = [
@@ -9,10 +20,6 @@ const livesyncOrigins = [
   "capacitor://localhost",
   "http://localhost",
 ];
-
-// Prefixes the bucket and IAM user names, so another stack (a disposable
-// vault, say) gets its own bucket and keys. `dev` uses the default.
-const prefix = new pulumi.Config().get("namePrefix") ?? "obsidian-sync";
 
 // The bucket holds the only remote copy of the encrypted LiveSync journals,
 // so Pulumi refuses to delete it.
