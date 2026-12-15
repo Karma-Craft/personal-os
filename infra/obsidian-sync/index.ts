@@ -25,18 +25,28 @@ const bucket = new aws.s3.Bucket(
   { protect: true },
 );
 
-new aws.s3.BucketPublicAccessBlock("obsidian-sync", {
-  bucket: bucket.id,
-  blockPublicAcls: true,
-  blockPublicPolicy: true,
-  ignorePublicAcls: true,
-  restrictPublicBuckets: true,
-});
+// Losing either would expose the vault or drop its version history, so
+// Pulumi refuses to delete them too.
+new aws.s3.BucketPublicAccessBlock(
+  "obsidian-sync",
+  {
+    bucket: bucket.id,
+    blockPublicAcls: true,
+    blockPublicPolicy: true,
+    ignorePublicAcls: true,
+    restrictPublicBuckets: true,
+  },
+  { protect: true },
+);
 
-new aws.s3.BucketVersioning("obsidian-sync", {
-  bucket: bucket.id,
-  versioningConfiguration: { status: "Enabled" },
-});
+new aws.s3.BucketVersioning(
+  "obsidian-sync",
+  {
+    bucket: bucket.id,
+    versioningConfiguration: { status: "Enabled" },
+  },
+  { protect: true },
+);
 
 new aws.s3.BucketCorsConfiguration("obsidian-sync", {
   bucket: bucket.id,
