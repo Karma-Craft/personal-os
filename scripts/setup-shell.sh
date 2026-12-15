@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 cli=./node_modules/.bin/codegraph
 if [[ ! -x "$cli" ]] || ! node -e '

@@ -50,7 +50,7 @@ preview first.
 From the repo root, inside `devenv shell`:
 
 ```sh
-moon run obsidian-sync:install   # npm ci if node_modules is stale; typecheck runs it
+moon run obsidian-sync:install   # npm ci if node_modules is missing or stale
 moon run obsidian-sync:preview   # read-only diff against the live stack
 moon run obsidian-sync:up        # shows the preview, then asks before applying
 moon run obsidian-sync:outputs   # stack outputs; none of them is secret
@@ -164,9 +164,21 @@ that would replace the protected bucket.
 
 ## Check
 
+From the repo root, inside `devenv shell`:
+
 ```sh
-moon run obsidian-sync:typecheck
+moon run :format :lint :test
 ```
 
-This runs `npm ci` if `node_modules` is stale, then `tsc --noEmit`. It touches
-no cloud resources.
+This is what the pre-push hook and CI run. It installs npm dependencies when
+needed, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first.
+The tests run the program against Pulumi mocks with the committed `dev`
+config, so they need no AWS credentials, state or passphrase; see
+`index.test.ts` for what they cover and `test/pulumi-mocks.ts` for the helper.
+`scripts/pulumi.test.ts` runs a copy of `scripts/pulumi` with stub `op` and
+`pulumi` commands and asserts the exact arguments they get: the default
+stack, the refused flags and which commands run unmasked. None of these
+checks touch cloud resources or 1Password, so they don't replace reading the
+preview before an `up`.
+
+To fix formatting, run `moon run obsidian-sync:format-fix`.

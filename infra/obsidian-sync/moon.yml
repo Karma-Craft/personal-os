@@ -4,17 +4,48 @@ project:
   name: obsidian-sync
 
 tasks:
-  # Runs `npm ci` only when node_modules is missing or older than package.json
-  # or package-lock.json, so a fresh clone or a deleted node_modules installs
-  # again. Moon's cache can't track that, hence `cache: false`.
+  # Every other Check depends on this, so a fresh clone needs no manual
+  # `npm ci`. The script runs `npm ci` only when node_modules is missing or
+  # older than package.json or package-lock.json. Moon's output cache can't
+  # do this: its archives turn node_modules/.bin symlinks into broken copies.
   install:
     command: '$workspaceRoot/scripts/npm-install-if-stale.sh .'
     options:
       cache: false
+  format:
+    command: 'npm run format'
+    deps:
+      - 'install'
+  # Rewrites files, so it never runs in CI; `format` checks the result.
+  format-fix:
+    command: 'npm run format:fix'
+    deps:
+      - 'install'
+    options:
+      cache: false
+      runInCI: false
+  # Lint depends on typecheck and shellcheck, so `moon run :format :lint :test`
+  # also covers types and the shell wrapper.
+  lint:
+    command: 'npm run lint'
+    deps:
+      - 'install'
+      - 'typecheck'
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/pulumi'
+    inputs:
+      - 'scripts/pulumi'
   typecheck:
     command: 'npm run typecheck'
     deps:
       - 'install'
+  test:
+    command: 'npm run test'
+    deps:
+      - 'install'
+    options:
+      cache: false
 
   # Cloud tasks read or change live AWS and 1Password, so they never run in
   # CI. They depend on `install`; the install script's lock keeps concurrent

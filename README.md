@@ -27,8 +27,8 @@ Inside the shell, check project discovery:
 moon projects
 ```
 
-Success means the commands exit successfully and Moon lists `vault-access`
-and `obsidian-sync`.
+Success means the commands exit successfully and Moon lists `vault-access`,
+`obsidian-sync` and `scripts`, the repo's tooling scripts.
 No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.

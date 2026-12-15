@@ -58,14 +58,15 @@ jobs:
       - name: List projects in the devenv shell
         run: devenv shell -- moon projects
 
-  vault-access:
-    name: Vault Access Rust checks
+  checks:
+    name: Moon checks (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
+      # Full history, so Moon can diff the PR base and head.
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
@@ -80,9 +81,11 @@ jobs:
           cachixBin: ${{ runner.temp }}/personal-os-ci/bin/cachix
       - name: Install locked devenv
         run: sh scripts/install-ci-tool.sh devenv
-      - name: Run Rust checks
+      # Each project's format, lint and test tasks, where the PR changed their
+      # inputs. .moon/tasks/all.yml makes toolchain and CI changes affect all.
+      - name: Run affected Moon checks
         env:
           MOON_BASE: ${{ github.event.pull_request.base.sha }}
           MOON_HEAD: ${{ github.event.pull_request.head.sha }}
           MOON_CACHE: 'off'
-        run: devenv shell -- moon run vault-access:format vault-access:lint vault-access:test
+        run: devenv shell -- moon run :format :lint :test --affected --summary

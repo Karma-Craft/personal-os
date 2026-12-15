@@ -23,11 +23,7 @@ if (reserved) {
 
 // Origins Obsidian uses: desktop, iOS (Capacitor) and Android (Capacitor).
 // Without them, the browser-side S3 calls from mobile fail CORS checks.
-const livesyncOrigins = [
-  "app://obsidian.md",
-  "capacitor://localhost",
-  "http://localhost",
-];
+const livesyncOrigins = ["app://obsidian.md", "capacitor://localhost", "http://localhost"];
 
 // The bucket holds the only remote copy of the encrypted LiveSync journals,
 // so Pulumi refuses to delete it.
@@ -88,20 +84,23 @@ const user = new aws.iam.User("obsidian-sync", {
 
 new aws.iam.UserPolicy("obsidian-sync-bucket-access", {
   user: user.name,
-  policy: aws.iam.getPolicyDocumentOutput({
-    statements: [
+  policy: pulumi.jsonStringify({
+    Version: "2012-10-17",
+    Statement: [
       {
-        sid: "ListLiveSyncBucket",
-        actions: ["s3:ListBucket"],
-        resources: [bucket.arn],
+        Sid: "ListLiveSyncBucket",
+        Effect: "Allow",
+        Action: "s3:ListBucket",
+        Resource: bucket.arn,
       },
       {
-        sid: "ReadWriteLiveSyncObjects",
-        actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-        resources: [pulumi.interpolate`${bucket.arn}/*`],
+        Sid: "ReadWriteLiveSyncObjects",
+        Effect: "Allow",
+        Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+        Resource: pulumi.interpolate`${bucket.arn}/*`,
       },
     ],
-  }).json,
+  }),
 });
 
 const accessKey = new aws.iam.AccessKey("obsidian-sync", { user: user.name });
