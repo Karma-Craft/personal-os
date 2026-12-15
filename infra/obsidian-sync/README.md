@@ -39,10 +39,10 @@ preview first.
   in `package.json`.
 - The AWS CLI, signed in with `aws login`.
 - The 1Password desktop app, unlocked, with its CLI integration on, and the
-  1Password CLI (`op`). The cloud tasks below read the stack passphrase from
-  `op://Cloud Services/pulumi-passphrase-personal-os/password` for the one
-  command they run, and the 1Password provider signs in the same way
-  (`onepassword:account` in `Pulumi.yaml`), so no token is needed.
+  1Password CLI (`op`). [`scripts/pulumi`](scripts/pulumi) reads the stack
+  passphrase from 1Password for the one command it runs, and the 1Password
+  provider signs in the same way (`onepassword:account` in `Pulumi.yaml`), so
+  no token or exported variable is needed.
 
 ## Use
 
@@ -58,8 +58,19 @@ Moon installs `node_modules` before any task when it is missing or the
 lockfile changed (`npm install` locally, `npm ci` in CI), through the
 JavaScript toolchain in `.moon/toolchains.yml`.
 
-The cloud tasks (`preview`, `up`, `outputs`) target the `dev` stack and never
-run in CI. `up` is interactive: answer Pulumi's prompt in the terminal.
+The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and never
+run in CI. They target the `dev` stack unless `STACK` is set, and pass
+arguments after `--` through to Pulumi:
+
+```sh
+STACK=disposable moon run obsidian-sync:preview
+moon run obsidian-sync:preview -- --diff
+```
+
+`up` is interactive: answer Pulumi's prompt in the terminal. For anything the
+tasks don't cover, run `scripts/pulumi <command>` from this directory inside
+`devenv shell`. Never export `PULUMI_CONFIG_PASSPHRASE` yourself;
+`scripts/pulumi` refuses to run if it holds an `op://` reference.
 
 ## Connect LiveSync
 
@@ -75,12 +86,10 @@ Losing it makes the bucket's data unreadable.
 
 ## Rotate the access key
 
-Run `up` with a replace target, from this directory inside `devenv shell`:
+Run `up` with a replace target:
 
 ```sh
-PULUMI_CONFIG_PASSPHRASE='op://Cloud Services/pulumi-passphrase-personal-os/password' \
-  op run -- pulumi up --stack dev \
-  --replace 'urn:pulumi:dev::obsidian-sync::aws:iam/accessKey:AccessKey::obsidian-sync'
+moon run obsidian-sync:up -- --replace 'urn:pulumi:dev::obsidian-sync::aws:iam/accessKey:AccessKey::obsidian-sync'
 ```
 
 Pulumi creates the new key, updates the 1Password item, then deletes the old
@@ -95,15 +104,13 @@ keys, for example a **Disposable vault**. From this directory inside
 `devenv shell`:
 
 ```sh
-export PULUMI_CONFIG_PASSPHRASE='op://Cloud Services/pulumi-passphrase-personal-os/password'
-op run -- pulumi stack init disposable
-pulumi config set namePrefix obsidian-sync-disposable --stack disposable
-op run -- pulumi preview --stack disposable
+STACK=disposable scripts/pulumi stack init
+STACK=disposable scripts/pulumi config set namePrefix obsidian-sync-disposable
+STACK=disposable moon run obsidian-sync:preview
 ```
 
 Its keys land in the 1Password item `obsidian-sync-disposable S3 access key`.
-Give it its own LiveSync passphrase too. The Moon tasks target `dev` only.
-Never change `namePrefix` on `dev`: that would replace the protected bucket.
+Give it its own LiveSync passphrase too. Never change `namePrefix` on `dev`: that would replace the protected bucket.
 
 ## Gotchas
 
@@ -117,8 +124,9 @@ Never change `namePrefix` on `dev`: that would replace the protected bucket.
   `pulumi destroy` and any change that replaces or deletes them fail on
   purpose. The bucket holds the only remote copy of the vault's LiveSync data.
 - **Pulumi state holds the secret key**, encrypted with the stack passphrase.
-- **Never add `--show-secrets` to a task.** Moon writes task output to
-  `.moon/cache/states/`.
+- **`op run` output masking breaks `up`'s prompt,** so `scripts/pulumi` runs
+  `op run --no-masking`. Never add `--show-secrets` to a task: Moon writes task
+  output to `.moon/cache/states/`.
 
 ## Check
 

@@ -10,29 +10,25 @@ tasks:
   typecheck:
     command: 'npm run typecheck'
 
-  # Cloud tasks read or change live AWS and 1Password, so they never run in CI. 1Password
-  # resolves the stack passphrase for this one command; it is never stored.
+  # Cloud tasks read or change live AWS and 1Password, so they never run in
+  # CI. scripts/pulumi resolves the stack passphrase from 1Password for the
+  # one command and targets $STACK (default dev). Arguments after `--` pass
+  # through to Pulumi.
   preview:
-    command: 'op run -- pulumi preview --stack dev'
-    env:
-      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    command: 'scripts/pulumi preview'
     options:
       cache: false
       runInCI: false
   # An Operation: Pulumi shows the preview and asks before applying.
   up:
-    command: 'op run -- pulumi up --stack dev'
-    env:
-      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    command: 'scripts/pulumi up'
     options:
       cache: false
       interactive: true
       runInCI: false
   # Non-secret outputs only. The access key's secret lives in 1Password.
   outputs:
-    command: 'op run -- pulumi stack output --stack dev'
-    env:
-      PULUMI_CONFIG_PASSPHRASE: 'op://Cloud Services/pulumi-passphrase-personal-os/password'
+    command: 'scripts/pulumi stack output'
     options:
       cache: false
       runInCI: false
