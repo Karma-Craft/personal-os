@@ -1,92 +1,108 @@
 import * as pulumi from "@pulumi/pulumi";
 import { beforeAll, describe, expect, it } from "vitest";
+import { type Inputs, type MockedStack, outputValue, runMockedStack } from "./test/pulumi-mocks";
 
-// Unit tests run the program against Pulumi mocks: no AWS, state or passphrase.
+// Runs the program with the committed `dev` stack config against Pulumi mocks.
 const accountId = "123456789012";
-const region = "us-east-2";
-const bucketName = `obsidian-sync-${accountId}-${region}-an`;
-const bucketArn = `arn:aws:s3:::${bucketName}`;
 
-type Inputs = Record<string, any>;
+const types = {
+  bucket: "aws:s3/bucket:Bucket",
+  publicAccessBlock: "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock",
+  versioning: "aws:s3/bucketVersioning:BucketVersioning",
+  cors: "aws:s3/bucketCorsConfiguration:BucketCorsConfiguration",
+  user: "aws:iam/user:User",
+  userPolicy: "aws:iam/userPolicy:UserPolicy",
+  accessKey: "aws:iam/accessKey:AccessKey",
+};
 
-const registered = new Map<string, Inputs>();
-const waiters = new Map<string, (inputs: Inputs) => void>();
+let stack: MockedStack<typeof import("./index")>;
+let bucketName: string;
+let bucketArn: string;
 
-function registeredInputs(type: string): Promise<Inputs> {
-  const inputs = registered.get(type);
-  if (inputs) return Promise.resolve(inputs);
-  return new Promise((resolve) => waiters.set(type, resolve));
-}
-
-function outputValue<T>(output: pulumi.Output<T>): Promise<T> {
-  return new Promise((resolve) => output.apply(resolve));
-}
+beforeAll(async () => {
+  stack = await runMockedStack(
+    {
+      projectDir: __dirname,
+      stack: "dev",
+      state: {
+        [types.bucket]: ({ inputs }, config) => ({
+          id: inputs.bucket,
+          state: { arn: `arn:aws:s3:::${inputs.bucket}`, region: config["aws:region"] },
+        }),
+        [types.accessKey]: () => ({ id: "AKIAMOCK", state: { secret: "mock-secret" } }),
+      },
+      calls: {
+        "aws:index/getCallerIdentity:getCallerIdentity": () => ({
+          accountId,
+          arn: `arn:aws:iam::${accountId}:user/test`,
+          userId: "test",
+        }),
+        "aws:index/getRegion:getRegion": (_, config) => ({
+          region: config["aws:region"],
+          name: config["aws:region"],
+        }),
+      },
+    },
+    // index.ts registers resources on import, so import it after the mocks.
+    () => import("./index"),
+  );
+  bucketName = `obsidian-sync-${accountId}-${stack.config["aws:region"]}-an`;
+  bucketArn = `arn:aws:s3:::${bucketName}`;
+});
 
 // Order-insensitive, duplicate-sensitive equality.
 function expectExactly(actual: string[], expected: string[]) {
-  expect(actual).toHaveLength(expected.length);
-  expect(new Set(actual)).toEqual(new Set(expected));
+  expect(actual.toSorted()).toEqual(expected.toSorted());
 }
 
-async function policyStatements(): Promise<{ actions: string[]; resources: string[] }[]> {
-  const inputs = await registeredInputs("aws:iam/userPolicy:UserPolicy");
-  const policy = JSON.parse(inputs.policy);
-  return policy.Statement.map((statement: Inputs) => {
-    expect(statement.Effect).toBe("Allow");
-    return { actions: [statement.Action].flat(), resources: [statement.Resource].flat() };
+function policyStatementsBySid(): Map<string, Inputs> {
+  const policy = JSON.parse(stack.resource(types.userPolicy, "obsidian-sync-bucket-access").policy);
+  const statements: Inputs[] = policy.Statement;
+  const bySid = new Map(statements.map((statement) => [statement.Sid, statement]));
+  expect(bySid.size, "every statement has its own Sid").toBe(statements.length);
+  return bySid;
+}
+
+describe("stack", () => {
+  it("registers exactly the expected resources", () => {
+    // A new resource, such as a policy attachment, a bucket policy or a
+    // second CORS rule set, fails here until this list changes deliberately.
+    expect(stack.keys()).toEqual(
+      [
+        `${types.accessKey}::obsidian-sync`,
+        `${types.bucket}::obsidian-sync`,
+        `${types.cors}::obsidian-sync`,
+        `${types.publicAccessBlock}::obsidian-sync`,
+        `${types.versioning}::obsidian-sync`,
+        `${types.user}::obsidian-sync`,
+        `${types.userPolicy}::obsidian-sync-bucket-access`,
+      ].toSorted(),
+    );
   });
-}
 
-pulumi.runtime.setMocks(
-  {
-    newResource: ({ type, name, inputs }) => {
-      registered.set(type, inputs);
-      waiters.get(type)?.(inputs);
-      switch (type) {
-        case "aws:s3/bucket:Bucket":
-          return {
-            id: inputs.bucket,
-            state: { ...inputs, arn: `arn:aws:s3:::${inputs.bucket}`, region },
-          };
-        case "aws:iam/accessKey:AccessKey":
-          return { id: "AKIAMOCK", state: { ...inputs, secret: "mock-secret" } };
-        default:
-          return { id: `${name}-id`, state: inputs };
-      }
-    },
-    call: ({ token, inputs }) => {
-      switch (token) {
-        case "aws:index/getCallerIdentity:getCallerIdentity":
-          return { accountId, arn: `arn:aws:iam::${accountId}:user/test`, userId: "test" };
-        case "aws:index/getRegion:getRegion":
-          return { region, name: region };
-        default:
-          return inputs;
-      }
-    },
-  },
-  "obsidian-sync",
-  "test",
-);
-
-let program: typeof import("./index");
-
-beforeAll(async () => {
-  // index.ts registers resources on import, so import it after setMocks.
-  program = await import("./index");
+  it("keeps today's names with the dev config", async () => {
+    expect(stack.config).toEqual({ "aws:region": "us-east-2" });
+    expect(stack.resource(types.bucket, "obsidian-sync").bucket).toBe(
+      `obsidian-sync-${accountId}-us-east-2-an`,
+    );
+    expect(stack.resource(types.user, "obsidian-sync")).toMatchObject({
+      name: "obsidian-sync",
+      path: "/obsidian-sync/",
+    });
+    expect(await outputValue(stack.program.userName)).toBe("obsidian-sync");
+  });
 });
 
 describe("bucket", () => {
   it("uses the account-regional namespace and name", async () => {
-    const inputs = await registeredInputs("aws:s3/bucket:Bucket");
+    const inputs = stack.resource(types.bucket, "obsidian-sync");
     expect(inputs.bucketNamespace).toBe("account-regional");
     expect(inputs.bucket).toBe(bucketName);
-    expect(await outputValue(program.bucketName)).toBe(bucketName);
+    expect(await outputValue(stack.program.bucketName)).toBe(bucketName);
   });
 
-  it("turns on all four public access blocks", async () => {
-    const inputs = await registeredInputs("aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock");
-    expect(inputs).toMatchObject({
+  it("turns on all four public access blocks", () => {
+    expect(stack.resource(types.publicAccessBlock, "obsidian-sync")).toMatchObject({
       blockPublicAcls: true,
       blockPublicPolicy: true,
       ignorePublicAcls: true,
@@ -94,15 +110,15 @@ describe("bucket", () => {
     });
   });
 
-  it("enables versioning", async () => {
-    const inputs = await registeredInputs("aws:s3/bucketVersioning:BucketVersioning");
+  it("enables versioning", () => {
+    const inputs = stack.resource(types.versioning, "obsidian-sync");
     expect(inputs.versioningConfiguration.status).toBe("Enabled");
   });
 
-  it("allows exactly the Obsidian origins and LiveSync methods", async () => {
-    const inputs = await registeredInputs("aws:s3/bucketCorsConfiguration:BucketCorsConfiguration");
-    expect(inputs.corsRules).toHaveLength(1);
-    const [rule] = inputs.corsRules;
+  it("allows exactly the Obsidian origins and LiveSync methods", () => {
+    const { corsRules } = stack.resource(types.cors, "obsidian-sync");
+    expect(corsRules).toHaveLength(1);
+    const [rule] = corsRules;
     expectExactly(rule.allowedOrigins, [
       "app://obsidian.md",
       "capacitor://localhost",
@@ -113,24 +129,44 @@ describe("bucket", () => {
 });
 
 describe("IAM policy", () => {
-  it("allows exactly list on the bucket and object read, write and delete", async () => {
-    const [list, objects, ...rest] = await policyStatements();
-    expect(rest).toEqual([]);
-    expectExactly(list.actions, ["s3:ListBucket"]);
-    expectExactly(list.resources, [bucketArn]);
-    expectExactly(objects.actions, ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]);
-    expectExactly(objects.resources, [`${bucketArn}/*`]);
+  it("has exactly the list and object statements", () => {
+    expectExactly(
+      [...policyStatementsBySid().keys()],
+      ["ListLiveSyncBucket", "ReadWriteLiveSyncObjects"],
+    );
   });
 
-  it("has no wildcard actions", async () => {
-    for (const { actions } of await policyStatements()) {
-      for (const action of actions) expect(action).not.toContain("*");
+  it("allows listing only the bucket", () => {
+    const statement = policyStatementsBySid().get("ListLiveSyncBucket");
+    expect(statement).toEqual({
+      Sid: "ListLiveSyncBucket",
+      Effect: "Allow",
+      Action: "s3:ListBucket",
+      Resource: bucketArn,
+    });
+  });
+
+  it("allows only object read, write and delete in the bucket", () => {
+    const statement = policyStatementsBySid().get("ReadWriteLiveSyncObjects");
+    expect(statement).toMatchObject({ Effect: "Allow", Resource: `${bucketArn}/*` });
+    expect(Object.keys(statement ?? {}).toSorted()).toEqual([
+      "Action",
+      "Effect",
+      "Resource",
+      "Sid",
+    ]);
+    expectExactly(statement?.Action, ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]);
+  });
+
+  it("has no wildcard actions", () => {
+    for (const statement of policyStatementsBySid().values()) {
+      for (const action of [statement.Action].flat()) expect(action).not.toContain("*");
     }
   });
 });
 
 describe("outputs", () => {
   it("exports the secret access key as a secret", async () => {
-    expect(await pulumi.isSecret(program.secretAccessKey)).toBe(true);
+    expect(await pulumi.isSecret(stack.program.secretAccessKey)).toBe(true);
   });
 });

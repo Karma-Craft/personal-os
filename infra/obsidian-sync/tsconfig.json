@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "strict": true,
-    "target": "es2022",
+    "target": "es2023",
     "module": "commonjs",
     "moduleResolution": "node",
     "outDir": "bin",
@@ -11,5 +11,5 @@
     "noUnusedParameters": true,
     "skipLibCheck": true
   },
-  "files": ["index.ts", "index.test.ts"]
+  "files": ["index.ts", "index.test.ts", "test/pulumi-mocks.ts"]
 }
