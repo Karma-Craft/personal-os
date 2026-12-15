@@ -28,9 +28,9 @@ Read the preview first.
 
 ## Prerequisites
 
-- The repo's devenv shell (`devenv shell`). It provides the Pulumi CLI and sets
-  `PULUMI_IGNORE_AMBIENT_PLUGINS=true`, so Pulumi uses the AWS plugin version
-  pinned in `package.json` instead of the older one bundled by nixpkgs.
+- The repo's devenv shell (`devenv shell`). It provides the Pulumi CLI and its
+  Node.js language host. Pulumi downloads the AWS plugin version pinned in
+  `package.json`.
 - The AWS CLI, signed in with `aws login`.
 - The 1Password CLI (`op`), signed in. devenv sets `PULUMI_CONFIG_PASSPHRASE`
   to the reference `op://Cloud Services/pulumi-passphrase-personal-os/password`,
