@@ -14,6 +14,13 @@
           "CODEGRAPH_DIR": ".codegraph"
         },
         "disabled": true
+      },
+      "jetbrains": {
+        "type": "remote",
+        "url": "http://127.0.0.1:64522/stream",
+        "headers": {
+          "IJ_MCP_SERVER_PROJECT_PATH": "/Users/mitramejia/Documents/projects/personal-os"
+        }
       }
     }
   },
