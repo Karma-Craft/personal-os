@@ -18,6 +18,11 @@
     # plugin that package.json pins instead.
     pkgs.pulumi
     pkgs.pulumiPackages.pulumi-nodejs
+    # Run .github/workflows/ci.yml locally (`moon run scripts:act`). act
+    # needs a Docker engine: a Colima VM, which requires the Docker CLI.
+    pkgs.act
+    pkgs.colima
+    pkgs.docker-client
   ];
 
   profiles = {
