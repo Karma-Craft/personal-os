@@ -6,6 +6,8 @@ import {
   runMockedStack,
   secretInput,
 } from "./test/pulumi-mocks";
+// Type-only, so it is erased and doesn't run the program at import time.
+import type * as Index from "./index";
 
 const accountId = "123456789012";
 const itemUuid = "mock-item-uuid";
@@ -23,7 +25,7 @@ const types = {
   item: "onepassword:index/item:Item",
 };
 
-let stack: MockedStack<typeof import("./index")>;
+let stack: MockedStack<typeof Index>;
 let bucketName: string;
 let bucketArn: string;
 
