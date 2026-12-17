@@ -1,0 +1,15 @@
+{
+  "name": "@personal-os/oxlint-config",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "oxfmt --check .",
+    "format:fix": "oxfmt .",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@oxlint/plugins": "1.98.0"
+  }
+}

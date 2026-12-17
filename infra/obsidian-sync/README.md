@@ -50,16 +50,15 @@ preview first.
 From the repo root, inside `devenv shell`:
 
 ```sh
-moon run obsidian-sync:install   # npm ci if node_modules is missing or stale
 moon run obsidian-sync:preview   # read-only diff against the live stack
 moon run obsidian-sync:up        # shows the preview, then asks before applying
 moon run obsidian-sync:outputs   # stack outputs; none of them is secret
 ```
 
-The `install` task and `scripts/pulumi` both run
-[`scripts/npm-install-if-stale.sh`](../../scripts/npm-install-if-stale.sh),
-which runs `npm ci` only when `node_modules` is missing or older than
-`package.json` or `package-lock.json`.
+This project is a Bun workspace of the repo root. Moon runs
+`bun install --frozen-lockfile` at the root before JS tasks. Called
+directly, `scripts/pulumi` runs the same install before calling Pulumi; under
+Moon it skips it.
 
 The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and never
 run in CI. They target the `dev` stack unless `STACK` is set, and pass
@@ -170,8 +169,8 @@ From the repo root, inside `devenv shell`:
 moon run :format :lint :test
 ```
 
-This is what the pre-push hook and CI run. It installs npm dependencies when
-needed, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first.
+This is what the pre-push hook and CI run. Moon installs the Bun workspace
+first, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first.
 The tests run the program against Pulumi mocks with the committed `dev`
 config, so they need no AWS credentials, state or passphrase; see
 `index.test.ts` for what they cover and `test/pulumi-mocks.ts` for the helper.

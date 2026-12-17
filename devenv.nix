@@ -2,6 +2,9 @@
 {
   packages = [
     pkgs.moon
+    # Bun installs and runs the JS workspaces; Node stays for Pulumi's
+    # language host and tools that shell out to node.
+    pkgs.bun
     pkgs.nodejs
     pkgs.rtk
     # Lints the repo's shell scripts.
