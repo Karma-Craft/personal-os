@@ -1,0 +1,11 @@
+$schema: 'https://moonrepo.dev/schemas/toolchains.json'
+
+# Bun workspaces from the root package.json and bun.lock. Moon installs them
+# once before any JS task runs. No `version`: Moon uses the bun and node that
+# devenv puts on PATH instead of downloading its own.
+javascript:
+  packageManager: 'bun'
+  inferTasksFromScripts: false
+
+bun:
+  installArgs: ['--frozen-lockfile']

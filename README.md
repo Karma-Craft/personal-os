@@ -33,10 +33,12 @@ No global moon or Node installation, mandatory root application runtime, or
 application, cloud, or GitHub credentials are needed. Bootstrap may fetch public
 pinned inputs over the network; offline bootstrap is not promised.
 
-The locked devenv supplies Moon, Node (including npm), the Rust tools used
-by `vault-access`, and the Pulumi CLI used by `infra/`. Nix and the devenv
-CLI are prerequisites. The private root npm manifest and lockfile pin
-CodeGraph for development only; applications still choose their own runtimes.
+The locked devenv supplies Moon, Bun, Node, the Rust tools used by
+`vault-access`, and the Pulumi CLI used by `infra/`. Nix and the devenv CLI
+are prerequisites. The private root `package.json` declares the Bun
+workspaces for the JS projects and pins shared development tools (CodeGraph,
+oxlint, oxfmt, TypeScript, Vitest); `bun.lock` locks them all. Moon installs
+the workspace before JS tasks run.
 
 See [optional Git hooks](docs/README.md#local-verification-hooks) for local
 Checks before commits and pushes. No hooks are installed by default.
@@ -44,7 +46,7 @@ Checks before commits and pushes. No hooks are installed by default.
 ### CodeGraph
 
 The first interactive `devenv shell` in a checkout runs `scripts/setup-shell.sh`.
-It uses `npm install` if the pinned CLI is missing or out of date, then
+It runs `bun install` if the pinned CLI is missing or out of date, then
 indexes the checkout if it has no `.codegraph/codegraph.db`. Setup installs
 no Git hooks or editor integrations. Later entries reuse the local binary
 and index; CI and noninteractive shells skip setup. After edits, refresh

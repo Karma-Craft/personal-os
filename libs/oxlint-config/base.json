@@ -1,0 +1,12 @@
+{
+  "jsPlugins": ["./naming-plugin.ts"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "naming/pascal-case-namespace-imports": "error",
+    "naming/typescript-file-extension": "error",
+    "typescript/consistent-type-imports": "error"
+  }
+}
