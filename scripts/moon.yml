@@ -11,3 +11,11 @@ tasks:
     script: 'shellcheck *.sh'
     inputs:
       - '*.sh'
+  # Runs .github/workflows/ci.yml locally with act; see README.md.
+  # Arguments after `--` go to act, e.g. `-- -j checks`.
+  act:
+    command: 'bash act.sh'
+    options:
+      cache: false
+      runInCI: false
+      outputStyle: 'stream'
