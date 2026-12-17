@@ -100,6 +100,18 @@ LiveSync with the end-to-end passphrase can restore them. Keep the passphrase in
 1Password, outside every device and host. Pin the LiveSync plugin version on
 every device.
 
+### Recovery
+
+Proposed, unverified until a restore test passes: keep an independent copy of
+the plain files with a daily [restic](https://restic.net/) backup of the
+**Real vault** to a second S3 bucket, kept for 7 days. restic encrypts and
+deduplicates, and its snapshots are separate from LiveSync's journals, so a
+bad sync cannot overwrite them. A plain `aws s3 sync` of `plain/` was
+considered and dropped: it would copy a damaged vault over a good copy, and
+it stores notes unencrypted. Setup, restore test and risks (same AWS account,
+key on the desktop, losing the restic password is unrecoverable) are in the
+[obsidian-backup runbook](../../infra/obsidian-backup/README.md).
+
 ## MCP server
 
 A Rust app in this repo, built with `rmcp`. OpenCode starts it from its `mcp`
@@ -229,7 +241,7 @@ Rules:
 | Conflict race: a phone edit can land between the writer's first `sync` and `put`. | Base-hash and post-sync checks; automatic merging off; create-only edits first. |
 | Not real-time: Object Storage mode syncs on a schedule or on events. | Claim only `applied_local`. Never claim delivery to other devices. |
 | Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; key readable by the LiveSync user only. Later: an alarm on unexpected deletions, per-device keys, prefix scoping, and no delete if LiveSync works without it. |
-| Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent plain-file copy of the vault. |
+| Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent restic backup of the plain files (see [Recovery](#recovery), proposed). |
 | Bidirectional mirror: a stray write to the mirror propagates. | Only the LiveSync user can write to it. |
 | Approval bypass: a durable "Allow always", a permissive policy, or a shell call to the writer skips per-edit approval. | Choose an approval channel the OpenCode user can't bypass, and test bypass attempts before enabling edits. |
 
@@ -245,7 +257,7 @@ Rules:
 - **Host key:** whether the remote host gets its own access key, and when to
   move to per-device keys scoped to a prefix.
 - **Backups:** how to keep the plain-file copy, and whether a restore test is
-  required before stage 3. MIT-158's plain-file backup step sets up the copy.
+  required before stage 3. The proposed restic backup in [Recovery](#recovery) covers the copy; the restore test is still open.
 - **Obsidian's own MCP:** Obsidian's roadmap lists MCP support. Whether to slow
   stage 3+ work until its details are public.
 
