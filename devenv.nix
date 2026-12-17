@@ -2,6 +2,9 @@
 {
   packages = [
     pkgs.moon
+    # Bun installs and runs the JS workspaces; Node stays for Pulumi's
+    # language host and tools that shell out to node.
+    pkgs.bun
     pkgs.nodejs
     pkgs.rtk
     # Lints the repo's shell scripts.
@@ -17,6 +20,11 @@
     # plugin that package.json pins instead.
     pkgs.pulumi
     pkgs.pulumiPackages.pulumi-nodejs
+    # Run .github/workflows/ci.yml locally (`moon run scripts:act`). act
+    # needs a Docker engine: a Colima VM, which requires the Docker CLI.
+    pkgs.act
+    pkgs.colima
+    pkgs.docker-client
   ];
 
   profiles = {

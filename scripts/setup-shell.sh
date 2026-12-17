@@ -3,12 +3,12 @@ set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 cli=./node_modules/.bin/codegraph
-if [[ ! -x "$cli" ]] || ! node -e '
+if [[ ! -x "$cli" ]] || ! bun -e '
   const name = "@colbymchenry/codegraph";
   process.exit(require("./node_modules/" + name + "/package.json").version
     === require("./package.json").devDependencies[name] ? 0 : 1);
 ' 2>/dev/null; then
-  npm install --include=dev --no-audit --no-fund --cache "$PWD/.cache/npm"
+  bun install --frozen-lockfile
 fi
 
 if [[ ! -f .codegraph/codegraph.db ]]; then

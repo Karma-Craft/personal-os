@@ -1,7 +1,7 @@
 // Runs scripts/pulumi offline. The script and Pulumi.yaml are copied into a
-// temporary checkout whose `op`, `pulumi` and npm install script are stubs
+// temporary checkout whose `op`, `pulumi` and `bun` are stubs
 // that only record how they were called, so no test reaches 1Password,
-// Pulumi or npm.
+// Pulumi or the package registry.
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import * as path from "node:path";
+import * as Path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const passphraseRef = "op://Cloud Services/pulumi-passphrase-personal-os/password";
@@ -30,19 +30,18 @@ const recorder = (name: string, then = "") =>
 ${then}`;
 
 beforeAll(() => {
-  root = mkdtempSync(path.join(tmpdir(), "pulumi-wrapper-"));
-  projectDir = path.join(root, "infra", "obsidian-sync");
-  bin = path.join(root, "bin");
-  log = path.join(root, "calls.log");
-  mkdirSync(path.join(projectDir, "scripts"), { recursive: true });
-  mkdirSync(path.join(root, "scripts"));
+  root = mkdtempSync(Path.join(tmpdir(), "pulumi-wrapper-"));
+  projectDir = Path.join(root, "infra", "obsidian-sync");
+  bin = Path.join(root, "bin");
+  log = Path.join(root, "calls.log");
+  mkdirSync(Path.join(projectDir, "scripts"), { recursive: true });
   mkdirSync(bin);
-  copyFileSync(path.join(__dirname, "pulumi"), path.join(projectDir, "scripts", "pulumi"));
-  copyFileSync(path.join(__dirname, "..", "Pulumi.yaml"), path.join(projectDir, "Pulumi.yaml"));
+  copyFileSync(Path.join(__dirname, "pulumi"), Path.join(projectDir, "scripts", "pulumi"));
+  copyFileSync(Path.join(__dirname, "..", "Pulumi.yaml"), Path.join(projectDir, "Pulumi.yaml"));
 
   const stubs = {
     // `op run [flags] -- cmd…` runs cmd, as the real one does.
-    [path.join(bin, "op")]: recorder(
+    [Path.join(bin, "op")]: recorder(
       "op",
       `printf 'env\\t%s\\t%s\\n' "$OP_ACCOUNT" "\${PULUMI_CONFIG_PASSPHRASE:-}" >>"$STUB_LOG"
 if [[ "$1" == run ]]; then
@@ -51,8 +50,8 @@ if [[ "$1" == run ]]; then
   exec "$@"
 fi`,
     ),
-    [path.join(bin, "pulumi")]: recorder("pulumi"),
-    [path.join(root, "scripts", "npm-install-if-stale.sh")]: recorder("npm-install"),
+    [Path.join(bin, "pulumi")]: recorder("pulumi"),
+    [Path.join(bin, "bun")]: recorder("bun"),
   };
   for (const [file, body] of Object.entries(stubs)) {
     writeFileSync(file, body);
@@ -66,10 +65,10 @@ function run(args: string[], env: Record<string, string> = {}) {
   rmSync(log, { force: true });
   // Only PATH and HOME from the caller, so its STACK, OP_* or passphrase
   // can't leak in. The stubs come first on PATH; bash is found on PATH.
-  const result = spawnSync("bash", [path.join(projectDir, "scripts", "pulumi"), ...args], {
+  const result = spawnSync("bash", [Path.join(projectDir, "scripts", "pulumi"), ...args], {
     encoding: "utf8",
     env: {
-      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      PATH: `${bin}${Path.delimiter}${process.env.PATH}`,
       HOME: root,
       STUB_LOG: log,
       ...env,
@@ -210,7 +209,15 @@ describe("op", () => {
       ["my.1password.com", ""],
       ["my.1password.com", passphraseRef],
     ]);
-    expect(result.calls("npm-install")).toEqual([[projectDir]]);
+    expect(result.calls("bun")).toEqual([["install", "--cwd", root, "--frozen-lockfile"]]);
+  });
+
+  // Moon's Bun toolchain has already installed the workspace.
+  it("skips the install under Moon", () => {
+    const result = run(["preview"], { MOON_PROJECT_ID: "obsidian-sync" });
+    expect(result.status).toBe(0);
+    expect(result.calls("bun")).toEqual([]);
+    expect(result.calls("pulumi")).toHaveLength(1);
   });
 
   // Masking pipes Pulumi's output, so Pulumi can't prompt or open an editor.

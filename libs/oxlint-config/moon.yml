@@ -1,0 +1,24 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# The shared oxlint config and custom rules. Every JS/TS project's lint reads it through
+# .moon/tasks/all.yml, so a change here reruns their Checks.
+project:
+  name: oxlint-config
+
+tasks:
+  format:
+    command: 'bun run format'
+  format-fix:
+    command: 'bun run format:fix'
+    options:
+      cache: false
+      runInCI: false
+  lint:
+    command: 'bun run lint'
+    deps: ['typecheck']
+  typecheck:
+    command: 'bun run typecheck'
+  test:
+    command: 'bun run test'
+    options:
+      cache: false

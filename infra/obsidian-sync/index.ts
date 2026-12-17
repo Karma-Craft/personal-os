@@ -1,40 +1,21 @@
-import * as onepassword from "@1password/pulumi-onepassword";
-import * as aws from "@pulumi/aws";
-import * as pulumi from "@pulumi/pulumi";
+import * as OnePassword from "@1password/pulumi-onepassword";
+import * as AWS from "@pulumi/aws";
+import * as Pulumi from "@pulumi/pulumi";
+import { itemVault, liveSyncOrigins, namePrefix } from "./constants";
+import { assertValidNamePrefix } from "./validation";
 
-// Prefixes the bucket and IAM user names, so another stack (a disposable
-// vault, say) gets its own bucket and keys. `dev` uses the default. The limit
-// keeps the bucket name, <prefix>-<account>-<region>-an, within S3's 63
-// characters. S3 also reserves some bucket-name prefixes.
-const config = new pulumi.Config();
-const prefix = config.get("namePrefix") ?? "obsidian-sync";
-const reservedPrefixes = ["xn--", "sthree-", "amzn-s3-demo-"];
-if (!/^[a-z0-9][a-z0-9-]{0,36}$/.test(prefix)) {
-  throw new Error(
-    `namePrefix "${prefix}" is invalid: use 1 to 37 lowercase letters, digits or hyphens, starting with a letter or digit.`,
-  );
-}
-const reserved = reservedPrefixes.find((p) => prefix.startsWith(p));
-if (reserved) {
-  throw new Error(
-    `namePrefix "${prefix}" is invalid: S3 reserves bucket names starting with "${reserved}".`,
-  );
-}
-
-// Origins Obsidian uses: desktop, iOS (Capacitor) and Android (Capacitor).
-// Without them, the browser-side S3 calls from mobile fail CORS checks.
-const livesyncOrigins = ["app://obsidian.md", "capacitor://localhost", "http://localhost"];
+assertValidNamePrefix(namePrefix);
 
 // The bucket holds the only remote copy of the encrypted LiveSync journals,
 // so Pulumi refuses to delete it.
 // The account's service control policy only allows buckets in the
 // account-regional namespace, named <prefix>-<account>-<region>-an.
-const accountId = aws.getCallerIdentityOutput().accountId;
-const region = aws.getRegionOutput().region;
-const bucket = new aws.s3.Bucket(
+const accountId = AWS.getCallerIdentityOutput().accountId;
+const region = AWS.getRegionOutput().region;
+const bucket = new AWS.s3.Bucket(
   "obsidian-sync",
   {
-    bucket: pulumi.interpolate`${prefix}-${accountId}-${region}-an`,
+    bucket: Pulumi.interpolate`${namePrefix}-${accountId}-${region}-an`,
     bucketNamespace: "account-regional",
     forceDestroy: false,
   },
@@ -43,7 +24,7 @@ const bucket = new aws.s3.Bucket(
 
 // Losing either would expose the vault or drop its version history, so
 // Pulumi refuses to delete them too.
-new aws.s3.BucketPublicAccessBlock(
+new AWS.s3.BucketPublicAccessBlock(
   "obsidian-sync",
   {
     bucket: bucket.id,
@@ -55,7 +36,7 @@ new aws.s3.BucketPublicAccessBlock(
   { protect: true },
 );
 
-new aws.s3.BucketVersioning(
+new AWS.s3.BucketVersioning(
   "obsidian-sync",
   {
     bucket: bucket.id,
@@ -64,11 +45,11 @@ new aws.s3.BucketVersioning(
   { protect: true },
 );
 
-new aws.s3.BucketCorsConfiguration("obsidian-sync", {
+new AWS.s3.BucketCorsConfiguration("obsidian-sync", {
   bucket: bucket.id,
   corsRules: [
     {
-      allowedOrigins: livesyncOrigins,
+      allowedOrigins: liveSyncOrigins,
       allowedMethods: ["GET", "PUT", "POST", "DELETE", "HEAD"],
       allowedHeaders: ["*"],
       exposeHeaders: ["ETag"],
@@ -77,14 +58,14 @@ new aws.s3.BucketCorsConfiguration("obsidian-sync", {
   ],
 });
 
-const user = new aws.iam.User("obsidian-sync", {
-  name: prefix,
-  path: `/${prefix}/`,
+const user = new AWS.iam.User("obsidian-sync", {
+  name: namePrefix,
+  path: `/${namePrefix}/`,
 });
 
-new aws.iam.UserPolicy("obsidian-sync-bucket-access", {
+new AWS.iam.UserPolicy("obsidian-sync-bucket-access", {
   user: user.name,
-  policy: pulumi.jsonStringify({
+  policy: Pulumi.jsonStringify({
     Version: "2012-10-17",
     Statement: [
       {
@@ -97,23 +78,22 @@ new aws.iam.UserPolicy("obsidian-sync-bucket-access", {
         Sid: "ReadWriteLiveSyncObjects",
         Effect: "Allow",
         Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-        Resource: pulumi.interpolate`${bucket.arn}/*`,
+        Resource: Pulumi.interpolate`${bucket.arn}/*`,
       },
     ],
   }),
 });
 
-const accessKey = new aws.iam.AccessKey("obsidian-sync", { user: user.name });
-export const endpoint = pulumi.interpolate`https://s3.${bucket.region}.amazonaws.com`;
+const accessKey = new AWS.iam.AccessKey("obsidian-sync", { user: user.name });
+export const endpoint = Pulumi.interpolate`https://s3.${bucket.region}.amazonaws.com`;
 
 // Devices copy LiveSync's settings from this item, so the secret never passes
 // through stack outputs or task logs. The provider signs in through the
 // 1Password desktop app (`onepassword:account` in Pulumi.yaml).
-const itemVault = config.get("itemVault") ?? "Cloud Services";
-const vault = onepassword.getVaultOutput({ name: itemVault });
-const accessKeyItem = new onepassword.Item("obsidian-sync-access-key", {
+const vault = OnePassword.getVaultOutput({ name: itemVault });
+const accessKeyItem = new OnePassword.Item("obsidian-sync-access-key", {
   vault: vault.uuid,
-  title: `${prefix} S3 access key`,
+  title: `${namePrefix} S3 access key`,
   category: "secure_note",
   sections: [
     {
@@ -126,7 +106,7 @@ const accessKeyItem = new onepassword.Item("obsidian-sync-access-key", {
         {
           label: "secret access key",
           type: "CONCEALED",
-          value: pulumi.secret(accessKey.secret),
+          value: Pulumi.secret(accessKey.secret),
         },
       ],
     },
@@ -139,4 +119,4 @@ export const userName = user.name;
 export const accessKeyId = accessKey.id;
 // Where LiveSync's settings live, as `op://<vault uuid>/<item uuid>`. IDs keep
 // the reference valid if the vault or item is renamed.
-export const accessKeyItemRef = pulumi.interpolate`op://${accessKeyItem.vault}/${accessKeyItem.uuid}`;
+export const accessKeyItemRef = Pulumi.interpolate`op://${accessKeyItem.vault}/${accessKeyItem.uuid}`;

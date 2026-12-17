@@ -30,7 +30,8 @@ cross-project build and test edges in moon when native configuration cannot
 expose them.
 
 Pin environment tools in devenv without duplicating their versions in another
-manager. The root npm lockfile pins CodeGraph, installed using devenv's npm.
+manager. The root `bun.lock` pins CodeGraph and the JS workspaces' tools, installed
+using devenv's Bun.
 Shared development tools do not require shared application runtimes.
 
 Future acceptance, not fixture projects today:

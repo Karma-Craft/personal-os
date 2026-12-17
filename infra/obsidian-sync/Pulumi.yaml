@@ -5,7 +5,7 @@ backend:
 runtime:
   name: nodejs
   options:
-    packagemanager: npm
+    packagemanager: bun
 config:
   aws:region: us-east-2
   # Personal-account sign-in through the 1Password desktop app; no token.
