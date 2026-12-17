@@ -175,7 +175,8 @@ From the repo root, inside `devenv shell`:
 moon run obsidian-backup:format obsidian-backup:lint obsidian-backup:test
 ```
 
-`lint` runs ShellCheck on `scripts/`. The Pulumi tests use mocks with no AWS or
+`lint` runs ShellCheck on `scripts/`. `scripts/pulumi` is a stub for the shared
+wrapper `scripts/pulumi-project.sh` at the repo root, tested there. The Pulumi tests use mocks with no AWS or
 1Password access. `scripts/backup.test.ts` runs `backup.sh` against an invented
 vault and a temporary local restic repository, and skips if `restic` is missing
 (devenv provides it). None of the checks touches the real vault or bucket.
