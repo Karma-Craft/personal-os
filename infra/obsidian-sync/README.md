@@ -39,11 +39,12 @@ preview first.
   in `package.json`.
 - The AWS CLI, signed in with `aws login`.
 - The 1Password desktop app, unlocked, with its CLI integration on, and the
-  1Password CLI (`op`). [`scripts/pulumi`](scripts/pulumi) reads the stack
-  passphrase from the "Cloud Services" vault for the one command it runs. It
-  signs `op` in to the account named by `onepassword:account` in
-  `Pulumi.yaml`, the same one the 1Password provider uses, so no token or
-  exported variable is needed.
+  1Password CLI (`op`), which SecretSpec calls. [`scripts/pulumi`](scripts/pulumi)
+  runs Pulumi through `secretspec run`, which reads the stack passphrase (item
+  `pulumi-passphrase-personal-os` in the "Cloud Services" vault) for that one
+  command. The item, vault and account are declared in the repo-root
+  [`secretspec.toml`](../../secretspec.toml). SecretSpec is not enabled in
+  `devenv.yaml`, so the devenv shell and CI never touch 1Password.
 
 ## Use
 
@@ -81,12 +82,13 @@ tasks don't cover, run `scripts/pulumi <command>` from this directory inside
 - accepts an explicit `-s` or `--stack` in any form, and stops if it disagrees
   with `STACK`;
 - refuses `--show-secrets` and `--secrets`. To see a secret, run
-  `op run -- pulumi …` yourself outside Moon, as its error message shows;
+  `secretspec run -- pulumi …` yourself outside Moon, as its error message
+  shows;
 - runs Pulumi with `-C` in this directory, so relative paths you pass resolve
   from `infra/obsidian-sync`, wherever you run the script.
 
-Never export `PULUMI_CONFIG_PASSPHRASE` yourself; `scripts/pulumi` refuses to
-run if it holds an `op://` reference.
+Never export `PULUMI_CONFIG_PASSPHRASE` yourself; `scripts/pulumi` unsets it
+and loads the passphrase from 1Password through SecretSpec.
 
 ## Connect LiveSync
 
@@ -154,12 +156,14 @@ that would replace the protected bucket.
 - **Pulumi state holds the secret key**, encrypted with the stack passphrase.
 - **Old object versions are kept forever until MIT-160 adds a lifecycle
   rule;** storage grows with churn.
-- **`op run` output masking breaks Pulumi's prompts,** because Pulumi then
-  sees no terminal. Masking only hides the stack passphrase, which Pulumi never
-  prints, so `scripts/pulumi` turns it off for the commands that confirm or open
-  an editor (`up`, `destroy`, `refresh`, `import`, `cancel` and `state`) and
-  keeps it for the rest. Secrets stay out of output because the script refuses
-  `--show-secrets`: Moon writes task output to `.moon/cache/states/`.
+- **`secretspec run` must not pipe Pulumi's output.** SecretSpec 0.21, the
+  version devenv bundles today, passes the terminal through, so `up` and
+  `destroy` can prompt. SecretSpec 0.22 and later replace secret values in the
+  child's output with `[REDACTED]` by piping it, which would leave Pulumi
+  without a terminal. After a devenv update that moves SecretSpec to 0.22, run
+  `moon run obsidian-sync:up` and confirm the prompt still appears. Secrets stay
+  out of output because the script refuses `--show-secrets`: Moon writes task
+  output to `.moon/cache/states/`.
 
 ## Check
 
@@ -176,8 +180,8 @@ config, so they need no AWS credentials, state or passphrase; see
 `index.test.ts` for what they cover and `test/pulumi-mocks.ts` for the helper.
 `scripts/pulumi` is a stub for the shared wrapper `scripts/pulumi-project.sh`
 at the repo root, which `scripts/pulumi-project.test.ts` there runs (with stub
-`op` and `pulumi` commands, against both infra projects) and asserts the exact arguments they get: the default
-stack, the refused flags and which commands run unmasked. None of these
+`secretspec` and `pulumi` commands, against both infra projects) and asserts the exact arguments they get: the default
+stack, the refused flags and that the passphrase is loaded through SecretSpec. None of these
 checks touch cloud resources or 1Password, so they don't replace reading the
 preview before an `up`.
 

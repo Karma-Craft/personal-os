@@ -20,3 +20,5 @@ implicitInputs:
   - '/bun.lock'
   # The shared Pulumi wrapper that the infra projects' scripts/pulumi run.
   - '/scripts/pulumi-project.sh'
+  # The SecretSpec manifest the wrapper loads the Pulumi passphrase from.
+  - '/secretspec.toml'

@@ -1,6 +1,6 @@
 // Runs each project's scripts/pulumi stub and the shared scripts/pulumi-project.sh
 // offline. The scripts and Pulumi.yaml are copied into a
-// temporary checkout whose `op`, `pulumi` and `bun` are stubs
+// temporary checkout whose `secretspec`, `pulumi` and `bun` are stubs
 // that only record how they were called, so no test reaches 1Password,
 // Pulumi or the package registry.
 import { spawnSync } from "node:child_process";
@@ -16,8 +16,6 @@ import {
 import { tmpdir } from "node:os";
 import * as Path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-const passphraseRef = "op://Cloud Services/pulumi-passphrase-personal-os/password";
 
 const projects = ["obsidian-sync", "obsidian-backup"];
 const repoRoot = Path.join(__dirname, "..");
@@ -54,17 +52,20 @@ function setup(project: string) {
   );
 
   const stubs = {
-    // `op run [flags] -- cmd…` runs cmd, as the real one does.
-    [Path.join(bin, "op")]: recorder(
-      "op",
-      `printf 'env\\t%s\\t%s\\n' "$OP_ACCOUNT" "\${PULUMI_CONFIG_PASSPHRASE:-}" >>"$STUB_LOG"
-if [[ "$1" == run ]]; then
+    // `secretspec run [flags] -- cmd…` runs cmd with the secret in its
+    // environment, as the real one does.
+    [Path.join(bin, "secretspec")]: recorder(
+      "secretspec",
+      `if [[ "$1" == run ]]; then
   while [[ "$1" != -- ]]; do shift; done
   shift
-  exec "$@"
+  PULUMI_CONFIG_PASSPHRASE=stub-passphrase exec "$@"
 fi`,
     ),
-    [Path.join(bin, "pulumi")]: recorder("pulumi"),
+    [Path.join(bin, "pulumi")]: recorder(
+      "pulumi",
+      `printf 'env\\t%s\\n' "\${PULUMI_CONFIG_PASSPHRASE:-}" >>"$STUB_LOG"`,
+    ),
     [Path.join(bin, "bun")]: recorder("bun"),
   };
   for (const [file, body] of Object.entries(stubs)) {
@@ -80,7 +81,7 @@ describe.each(projects)("%s", (project) => {
 
   function run(args: string[], env: Record<string, string> = {}) {
     rmSync(log, { force: true });
-    // Only PATH and HOME from the caller, so its STACK, OP_* or passphrase
+    // Only PATH and HOME from the caller, so its STACK or passphrase
     // can't leak in. The stubs come first on PATH; bash is found on PATH.
     const result = spawnSync("bash", [Path.join(projectDir, "scripts", "pulumi"), ...args], {
       encoding: "utf8",
@@ -174,12 +175,12 @@ describe.each(projects)("%s", (project) => {
 
   describe("refusals", () => {
     it.each(["--show-secrets", "--show-secrets=true", "--secrets", "--secrets=true"])(
-      "refuses %s with exit 64 before calling op",
+      "refuses %s with exit 64 before calling secretspec",
       (flag) => {
         const result = run(["stack", "output", flag]);
         expect(result.status).toBe(64);
         expect(result.stderr).toContain(`refuses ${flag}`);
-        expect(result.calls("op")).toEqual([]);
+        expect(result.calls("secretspec")).toEqual([]);
       },
     );
 
@@ -187,7 +188,7 @@ describe.each(projects)("%s", (project) => {
       const result = run(["preview", "-s", "disposable"], { STACK: "prod" });
       expect(result.status).toBe(64);
       expect(result.stderr).toContain("STACK=prod disagrees");
-      expect(result.calls("op")).toEqual([]);
+      expect(result.calls("secretspec")).toEqual([]);
     });
 
     it("accepts an explicit stack that matches $STACK", () => {
@@ -203,29 +204,36 @@ describe.each(projects)("%s", (project) => {
     it("refuses a flag before the command", () => {
       const result = run(["--stack", "dev", "preview"]);
       expect(result.status).toBe(64);
-      expect(result.calls("op")).toEqual([]);
+      expect(result.calls("secretspec")).toEqual([]);
     });
 
-    it("refuses an op:// passphrase already in the environment", () => {
-      const result = run(["preview"], { PULUMI_CONFIG_PASSPHRASE: passphraseRef });
-      expect(result.status).toBe(64);
-      expect(result.calls("op")).toEqual([]);
+    it("drops a passphrase already in the environment", () => {
+      const result = run(["preview"], { PULUMI_CONFIG_PASSPHRASE: "from-the-shell" });
+      expect(result.status).toBe(0);
+      expect(result.calls("env")).toEqual([["stub-passphrase"]]);
     });
   });
 
-  describe("op", () => {
-    it("checks the vault, installs, then runs Pulumi with the passphrase reference", () => {
+  describe("secretspec", () => {
+    it("installs, then runs Pulumi through secretspec with the repo manifest", () => {
       const result = run(["preview"]);
       expect(result.status).toBe(0);
-      expect(result.calls("op")).toEqual([
-        ["vault", "get", "Cloud Services", "--format", "json"],
-        ["run", "--", "pulumi", "-C", projectDir, "preview", "--stack", "dev"],
+      expect(result.calls("secretspec")).toEqual([
+        [
+          "run",
+          "--file",
+          Path.join(root, "secretspec.toml"),
+          "--",
+          "pulumi",
+          "-C",
+          projectDir,
+          "preview",
+          "--stack",
+          "dev",
+        ],
       ]);
-      // The account comes from Pulumi.yaml; the passphrase is set only for `op run`.
-      expect(result.calls("env")).toEqual([
-        ["my.1password.com", ""],
-        ["my.1password.com", passphraseRef],
-      ]);
+      // Only Pulumi, launched by secretspec, sees the passphrase.
+      expect(result.calls("env")).toEqual([["stub-passphrase"]]);
       expect(result.calls("bun")).toEqual([["install", "--cwd", root, "--frozen-lockfile"]]);
     });
 
@@ -235,27 +243,6 @@ describe.each(projects)("%s", (project) => {
       expect(result.status).toBe(0);
       expect(result.calls("bun")).toEqual([]);
       expect(result.calls("pulumi")).toHaveLength(1);
-    });
-
-    // Masking pipes Pulumi's output, so Pulumi can't prompt or open an editor.
-    it.each([
-      [["up"], true],
-      [["destroy"], true],
-      [["refresh"], true],
-      [["import", "aws:s3/bucket:Bucket", "b", "id"], true],
-      [["cancel"], true],
-      [["state", "edit"], true],
-      [["preview"], false],
-      [["stack", "output"], false],
-      [["config", "get", "aws:region"], false],
-      [["whoami"], false],
-    ])("%j runs unmasked: %s", (args, unmasked) => {
-      const result = run(args);
-      expect(result.status).toBe(0);
-      const opRun = result.calls("op")[1];
-      expect(opRun.slice(0, opRun.indexOf("--"))).toEqual(
-        unmasked ? ["run", "--no-masking"] : ["run"],
-      );
     });
   });
 });

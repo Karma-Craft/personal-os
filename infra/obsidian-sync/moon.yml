@@ -33,8 +33,8 @@ tasks:
       cache: false
 
   # Cloud tasks read or change live AWS and 1Password, so they never run in
-  # CI. scripts/pulumi resolves the stack passphrase from 1Password for the
-  # one command and targets $STACK (default dev). Arguments after `--` pass through to Pulumi.
+  # CI. scripts/pulumi loads the stack passphrase from 1Password through
+  # SecretSpec for the one command and targets $STACK (default dev). Arguments after `--` pass through to Pulumi.
   preview:
     command: 'scripts/pulumi preview'
     options:
