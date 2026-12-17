@@ -21,10 +21,9 @@
   ];
 
   profiles = {
-    # The changed-path check needs moon and git, not the workspace's project tools.
+    # The changed-path check does not need the workspace's project tools.
     ci.module.packages = lib.mkForce [
       pkgs.git
-      pkgs.moon
       pkgs.python3
     ];
     reports.module = ./scripts/reports.nix;
