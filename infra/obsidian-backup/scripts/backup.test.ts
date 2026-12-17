@@ -4,11 +4,11 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import * as path from "node:path";
+import * as Path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const hasRestic = spawnSync("restic", ["version"]).status === 0;
-const script = path.join(__dirname, "backup.sh");
+const script = Path.join(__dirname, "backup.sh");
 const password = "invented-test-password";
 
 let root: string;
@@ -66,10 +66,10 @@ const stamp = (daysAgo: number) =>
 
 describe.skipIf(!hasRestic)("backup.sh", () => {
   beforeAll(() => {
-    root = mkdtempSync(path.join(tmpdir(), "obsidian-backup-"));
-    vault = path.join(root, "vault");
-    repo = path.join(root, "repo");
-    envFile = path.join(root, "env");
+    root = mkdtempSync(Path.join(tmpdir(), "obsidian-backup-"));
+    vault = Path.join(root, "vault");
+    repo = Path.join(root, "repo");
+    envFile = Path.join(root, "env");
     const files = [
       "notes/a.md",
       "notes/b.md",
@@ -82,8 +82,8 @@ describe.skipIf(!hasRestic)("backup.sh", () => {
       ".opencode/state",
     ];
     for (const file of files) {
-      mkdirSync(path.join(vault, path.dirname(file)), { recursive: true });
-      writeFileSync(path.join(vault, file), `invented ${file}\n`);
+      mkdirSync(Path.join(vault, Path.dirname(file)), { recursive: true });
+      writeFileSync(Path.join(vault, file), `invented ${file}\n`);
     }
     writeEnv(0o600);
     restic(["init"]);
@@ -109,7 +109,7 @@ describe.skipIf(!hasRestic)("backup.sh", () => {
       env: {
         PATH: process.env.PATH,
         HOME: root,
-        OBSIDIAN_BACKUP_ENV_FILE: path.join(root, "absent"),
+        OBSIDIAN_BACKUP_ENV_FILE: Path.join(root, "absent"),
       },
       encoding: "utf8",
     });
@@ -118,7 +118,7 @@ describe.skipIf(!hasRestic)("backup.sh", () => {
   });
 
   it("refuses a vault that does not exist", () => {
-    const result = backup({ OBSIDIAN_VAULT: path.join(root, "nope") });
+    const result = backup({ OBSIDIAN_VAULT: Path.join(root, "nope") });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("does not exist");
   });
@@ -160,9 +160,9 @@ describe.skipIf(!hasRestic)("backup.sh", () => {
 
 describe.skipIf(!hasRestic)("backup.sh --restic", () => {
   beforeAll(() => {
-    root = mkdtempSync(path.join(tmpdir(), "obsidian-backup-r-"));
-    repo = path.join(root, "repo");
-    envFile = path.join(root, "env");
+    root = mkdtempSync(Path.join(tmpdir(), "obsidian-backup-r-"));
+    repo = Path.join(root, "repo");
+    envFile = Path.join(root, "env");
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 

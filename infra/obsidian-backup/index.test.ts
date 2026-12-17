@@ -1,3 +1,4 @@
+import type * as Index from "./index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type Inputs,
@@ -24,7 +25,7 @@ const types = {
   item: "onepassword:index/item:Item",
 };
 
-let stack: MockedStack<typeof import("./index")>;
+let stack: MockedStack<typeof Index>;
 let bucketArn: string;
 const bucketName = `obsidian-backup-${accountId}-us-east-2-an`;
 

@@ -1,12 +1,12 @@
-import * as onepassword from "@1password/pulumi-onepassword";
-import * as aws from "@pulumi/aws";
-import * as pulumi from "@pulumi/pulumi";
+import * as OnePassword from "@1password/pulumi-onepassword";
+import * as AWS from "@pulumi/aws";
+import * as Pulumi from "@pulumi/pulumi";
 
 // Prefixes the bucket and IAM user names, so another stack gets its own bucket
 // and keys. `dev` uses the default. The limit keeps the bucket name,
 // <prefix>-<account>-<region>-an, within S3's 63 characters. S3 also reserves
 // some bucket-name prefixes.
-const config = new pulumi.Config();
+const config = new Pulumi.Config();
 const prefix = config.get("namePrefix") ?? "obsidian-backup";
 const reservedPrefixes = ["xn--", "sthree-", "amzn-s3-demo-"];
 if (!/^[a-z0-9][a-z0-9-]{0,36}$/.test(prefix)) {
@@ -26,12 +26,12 @@ if (reserved) {
 // versions are the safety net behind that: they expire after 7 days.
 // The account's service control policy only allows buckets in the
 // account-regional namespace, named <prefix>-<account>-<region>-an.
-const accountId = aws.getCallerIdentityOutput().accountId;
-const region = aws.getRegionOutput().region;
-const bucket = new aws.s3.Bucket(
+const accountId = AWS.getCallerIdentityOutput().accountId;
+const region = AWS.getRegionOutput().region;
+const bucket = new AWS.s3.Bucket(
   "obsidian-backup",
   {
-    bucket: pulumi.interpolate`${prefix}-${accountId}-${region}-an`,
+    bucket: Pulumi.interpolate`${prefix}-${accountId}-${region}-an`,
     bucketNamespace: "account-regional",
     forceDestroy: false,
   },
@@ -42,7 +42,7 @@ const bucket = new aws.s3.Bucket(
 // Pulumi refuses to delete them too (as it does the lifecycle configuration
 // below). There is deliberately no CORS
 // configuration: nothing browser-side reaches this bucket.
-new aws.s3.BucketPublicAccessBlock(
+new AWS.s3.BucketPublicAccessBlock(
   "obsidian-backup",
   {
     bucket: bucket.id,
@@ -54,7 +54,7 @@ new aws.s3.BucketPublicAccessBlock(
   { protect: true },
 );
 
-const versioning = new aws.s3.BucketVersioning(
+const versioning = new AWS.s3.BucketVersioning(
   "obsidian-backup",
   {
     bucket: bucket.id,
@@ -63,7 +63,7 @@ const versioning = new aws.s3.BucketVersioning(
   { protect: true },
 );
 
-new aws.s3.BucketServerSideEncryptionConfiguration(
+new AWS.s3.BucketServerSideEncryptionConfiguration(
   "obsidian-backup",
   {
     bucket: bucket.id,
@@ -74,7 +74,7 @@ new aws.s3.BucketServerSideEncryptionConfiguration(
 
 // Lifecycle needs versioning on first. Protected too: deleting it would
 // silently stop expiry and let versions pile up.
-new aws.s3.BucketLifecycleConfiguration(
+new AWS.s3.BucketLifecycleConfiguration(
   "obsidian-backup",
   {
     bucket: bucket.id,
@@ -92,14 +92,14 @@ new aws.s3.BucketLifecycleConfiguration(
   { dependsOn: [versioning], protect: true },
 );
 
-const user = new aws.iam.User("obsidian-backup", {
+const user = new AWS.iam.User("obsidian-backup", {
   name: prefix,
   path: `/${prefix}/`,
 });
 
-new aws.iam.UserPolicy("obsidian-backup-bucket-access", {
+new AWS.iam.UserPolicy("obsidian-backup-bucket-access", {
   user: user.name,
-  policy: pulumi.jsonStringify({
+  policy: Pulumi.jsonStringify({
     Version: "2012-10-17",
     Statement: [
       {
@@ -112,22 +112,22 @@ new aws.iam.UserPolicy("obsidian-backup-bucket-access", {
         Sid: "ReadWriteBackupObjects",
         Effect: "Allow",
         Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-        Resource: pulumi.interpolate`${bucket.arn}/*`,
+        Resource: Pulumi.interpolate`${bucket.arn}/*`,
       },
     ],
   }),
 });
 
-const accessKey = new aws.iam.AccessKey("obsidian-backup", { user: user.name });
-export const endpoint = pulumi.interpolate`https://s3.${bucket.region}.amazonaws.com`;
+const accessKey = new AWS.iam.AccessKey("obsidian-backup", { user: user.name });
+export const endpoint = Pulumi.interpolate`https://s3.${bucket.region}.amazonaws.com`;
 
 // The backup job copies these into its env file, so the secret never passes
 // through stack outputs or task logs. The restic repository password is not
 // here: Pulumi overwrites this item on every `up`, so a hand-entered field
 // would be lost. It lives in a separate item the owner creates; see the README.
 const itemVault = config.get("itemVault") ?? "Cloud Services";
-const vault = onepassword.getVaultOutput({ name: itemVault });
-const accessKeyItem = new onepassword.Item("obsidian-backup-access-key", {
+const vault = OnePassword.getVaultOutput({ name: itemVault });
+const accessKeyItem = new OnePassword.Item("obsidian-backup-access-key", {
   vault: vault.uuid,
   title: `${prefix} S3 access key`,
   category: "secure_note",
@@ -142,7 +142,7 @@ const accessKeyItem = new onepassword.Item("obsidian-backup-access-key", {
         {
           label: "secret access key",
           type: "CONCEALED",
-          value: pulumi.secret(accessKey.secret),
+          value: Pulumi.secret(accessKey.secret),
         },
       ],
     },
@@ -154,4 +154,4 @@ export const bucketRegion = bucket.region;
 export const userName = user.name;
 export const accessKeyId = accessKey.id;
 // As `op://<vault uuid>/<item uuid>`; IDs keep it valid if either is renamed.
-export const accessKeyItemRef = pulumi.interpolate`op://${accessKeyItem.vault}/${accessKeyItem.uuid}`;
+export const accessKeyItemRef = Pulumi.interpolate`op://${accessKeyItem.vault}/${accessKeyItem.uuid}`;

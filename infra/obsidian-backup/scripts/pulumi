@@ -123,9 +123,14 @@ if ! op_err="$(op vault get "$passphrase_vault" --format json 2>&1 >/dev/null)";
   exit 77
 fi
 
-# Pulumi runs index.ts, so node_modules must be current. npm's output goes to
-# stderr to keep stdout clean for commands such as `stack output --json`.
-"$repo_root/scripts/npm-install-if-stale.sh" "$project_dir" >&2
+# Pulumi runs index.ts, so the root Bun workspace's node_modules must match
+# bun.lock. Bun's output goes to stderr to keep stdout clean for commands such
+# as `stack output --json`. Under Moon (which sets MOON_PROJECT_ID for every
+# task), the Bun toolchain has already installed the workspace once, so skip
+# the install: parallel tasks would otherwise race on node_modules.
+if [[ -z "${MOON_PROJECT_ID:-}" ]]; then
+  bun install --cwd "$repo_root" --frozen-lockfile >&2
+fi
 
 # op run masks only the values it resolved, here the passphrase, which Pulumi
 # never prints. Masking also pipes Pulumi's output, so Pulumi sees no terminal

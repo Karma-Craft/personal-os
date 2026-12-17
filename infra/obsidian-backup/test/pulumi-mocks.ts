@@ -2,8 +2,8 @@
 // tests need no cloud credentials, state or passphrase. Self-contained: another
 // Pulumi project can import or copy this file as is.
 import { readFileSync } from "node:fs";
-import * as path from "node:path";
-import * as pulumi from "@pulumi/pulumi";
+import * as Path from "node:path";
+import * as Pulumi from "@pulumi/pulumi";
 import { parse } from "yaml";
 
 export type Inputs = Record<string, any>;
@@ -80,7 +80,7 @@ export async function runMockedStack<T>(
   const registered: RegisteredResource[] = [];
   const unmocked = new Set<string>();
 
-  await pulumi.runtime.setMocks(
+  await Pulumi.runtime.setMocks(
     {
       newResource: ({ type, name, inputs }) => {
         const resource = { type, name, inputs };
@@ -106,12 +106,12 @@ export async function runMockedStack<T>(
     project,
     options.stack,
   );
-  pulumi.runtime.setAllConfig(config);
+  Pulumi.runtime.setAllConfig(config);
 
   const program = await load();
   // Drains the queue of pending resource registrations. Nothing registers
   // after this, so the registry below is complete.
-  await pulumi.runtime.disconnect();
+  await Pulumi.runtime.disconnect();
   // A failed call otherwise surfaces only as rejected outputs, far from the
   // cause. Fail the run itself, so `beforeAll` names each missing mock.
   if (unmocked.size > 0) {
@@ -135,7 +135,7 @@ export async function runMockedStack<T>(
 }
 
 /** Resolves an output's value; mocks resolve every output, so this settles. */
-export function outputValue<T>(output: pulumi.Output<T>): Promise<T> {
+export function outputValue<T>(output: Pulumi.Output<T>): Promise<T> {
   return new Promise((resolve) => output.apply(resolve));
 }
 
@@ -145,8 +145,8 @@ export function outputValue<T>(output: pulumi.Output<T>): Promise<T> {
  * field makes its enclosing top-level input secret.
  */
 export function secretInput(input: unknown): { secret: boolean; value: any } {
-  const secret = pulumi.runtime.isRpcSecret(input);
-  return { secret, value: secret ? pulumi.runtime.unwrapRpcSecret(input) : input };
+  const secret = Pulumi.runtime.isRpcSecret(input);
+  return { secret, value: secret ? Pulumi.runtime.unwrapRpcSecret(input) : input };
 }
 
 // Merges project config from Pulumi.yaml with the stack's own config, the way
@@ -156,7 +156,7 @@ function readStackConfig(projectDir: string, stack: string, overrides: Record<st
   // A stack file is absent until its stack is initialised; its config is then empty.
   const readYaml = (file: string) => {
     try {
-      return parse(readFileSync(path.join(projectDir, file), "utf8")) ?? {};
+      return parse(readFileSync(Path.join(projectDir, file), "utf8")) ?? {};
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT" && file !== "Pulumi.yaml") return {};
       throw error;

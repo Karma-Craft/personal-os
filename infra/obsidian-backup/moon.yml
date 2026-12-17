@@ -3,28 +3,22 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 project:
   name: obsidian-backup
 
+# Moon's Bun toolchain (.moon/toolchains.yml) installs the root workspace
+# before these tasks run, so a fresh clone needs no manual `bun install`.
 tasks:
-  # See infra/obsidian-sync/moon.yml for why install runs a script, and for
-  # how the cloud tasks below work. They never run in CI.
-  install:
-    command: '$workspaceRoot/scripts/npm-install-if-stale.sh .'
-    options:
-      cache: false
   format:
-    command: 'npm run format'
-    deps:
-      - 'install'
+    command: 'bun run format'
+  # Rewrites files, so it never runs in CI; `format` checks the result.
   format-fix:
-    command: 'npm run format:fix'
-    deps:
-      - 'install'
+    command: 'bun run format:fix'
     options:
       cache: false
       runInCI: false
+  # Lint depends on typecheck and shellcheck, so `moon run :format :lint :test`
+  # also covers types and the shell wrapper.
   lint:
-    command: 'npm run lint'
+    command: 'bun run lint'
     deps:
-      - 'install'
       - 'typecheck'
       - 'shellcheck'
   shellcheck:
@@ -33,35 +27,30 @@ tasks:
       - 'scripts/pulumi'
       - 'scripts/backup.sh'
   typecheck:
-    command: 'npm run typecheck'
-    deps:
-      - 'install'
+    command: 'bun run typecheck'
   test:
-    command: 'npm run test'
-    deps:
-      - 'install'
+    command: 'bun run test'
     options:
       cache: false
 
+  # Cloud tasks read or change live AWS and 1Password, so they never run in
+  # CI. scripts/pulumi resolves the stack passphrase from 1Password for the
+  # one command and targets $STACK (default dev). Arguments after `--` pass through to Pulumi.
   preview:
     command: 'scripts/pulumi preview'
-    deps:
-      - 'install'
     options:
       cache: false
       runInCI: false
+  # An Operation: Pulumi shows the preview and asks before applying.
   up:
     command: 'scripts/pulumi up'
-    deps:
-      - 'install'
     options:
       cache: false
       interactive: true
       runInCI: false
+  # Non-secret outputs only. The access key's secret lives in 1Password.
   outputs:
     command: 'scripts/pulumi stack output'
-    deps:
-      - 'install'
     options:
       cache: false
       runInCI: false
