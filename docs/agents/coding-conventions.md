@@ -15,12 +15,14 @@ parameter properties) and use `import type` for type-only imports. The
 `typescript/consistent-type-imports` oxlint rule and TypeScript's
 `erasableSyntaxOnly` option enforce this.
 
-## Every convention needs a lint rule
+## Every convention needs an automated check
 
-Add a coding convention only if oxlint can enforce it. A check that runs
-automatically costs nothing to follow: oxlint flags the problem before
-review. A convention that only lives in a doc must be remembered by every
-author and caught by every reviewer, and it drifts as people forget.
+Add a coding convention only if an automated check can enforce it, preferably
+an oxlint rule. A compiler option or CI check is acceptable when oxlint can't
+express it. A check that runs automatically costs nothing to follow: it flags
+the problem before review. A convention that only lives in a doc must be
+remembered by every author and caught by every reviewer, and it drifts as
+people forget.
 
 To enforce a convention:
 
