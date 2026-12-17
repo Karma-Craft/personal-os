@@ -102,8 +102,11 @@ every device.
 
 ### Recovery
 
-Verified by a restore test on 2026-12-17 (init, one backup, `restic check`, restore matching the vault); the first 7-day prune and lifecycle expiry and the bad-prune recovery commands are still unobserved. Keep an independent copy of
-the plain files with a daily [restic](https://restic.net/) backup of the
+Status: verified by a restore test on 2026-12-17 (init, one backup,
+`restic check`, restore matching the vault). Not yet observed: the first 7-day
+prune and lifecycle expiry, and the bad-prune recovery commands.
+
+Keep an independent copy of the plain files with a daily [restic](https://restic.net/) backup of the
 **Real vault** to a second S3 bucket, kept for 7 days. restic encrypts and
 deduplicates, and its snapshots are separate from LiveSync's journals, so a
 bad sync cannot overwrite them. A plain `aws s3 sync` of `plain/` was
@@ -257,7 +260,9 @@ Rules:
 - **Host key:** whether the remote host gets its own access key, and when to
   move to per-device keys scoped to a prefix.
 - **Backups:** how to keep the plain-file copy, and whether a restore test is
-  required before stage 3. The restic backup in [Recovery](#recovery) covers the copy, and its restore test passed on 2026-12-17; the first 7-day prune and the bad-prune recovery commands are still unobserved.
+  required before stage 3. The restic backup in [Recovery](#recovery) covers
+  the copy, and its restore test passed on 2026-12-17; the first 7-day prune
+  and the bad-prune recovery commands are still unobserved.
 - **Obsidian's own MCP:** Obsidian's roadmap lists MCP support. Whether to slow
   stage 3+ work until its details are public.
 

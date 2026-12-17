@@ -33,7 +33,8 @@ Pulumi (the `dev` stack, `us-east-2`) creates:
 
 `scripts/backup.sh` runs `restic backup` with the excludes `.trash`,
 `.smart-env`, `.tokensave`, `.idea`, `.copilot` and `.opencode`, then
-`restic forget --keep-within 7d --group-by '' --prune` (retention covers the whole repository, whatever the host or path), and on Sundays `restic check`. It
+`restic forget --keep-within 7d --group-by '' --prune` (retention covers the
+whole repository, whatever the host or path), and on Sundays `restic check`. It
 fails with a nonzero exit and a message on any problem and never prints
 credentials.
 
@@ -96,7 +97,9 @@ Order matters. Steps 2 and 3 change live systems: they are **Operations**.
    covers `~/.nix-profile/bin` and `/run/current-system/sw/bin`. The unit is
    sandboxed (`ProtectSystem=strict`, `ProtectHome=read-only`, writable only
    under `~/.cache/restic`). A failed run is retried by systemd
-   (`Restart=on-failure`, every 10 minutes, at most 3 times per hour) but is not
+   (`Restart=on-failure`, every 10 minutes, at most 3 attempts per hour: the
+   first run plus two retries). A permanent error, such as an env file with
+   the wrong mode, is retried too before systemd gives up. Failures are not
    announced anywhere: check
    `journalctl --user -u obsidian-backup` (or `systemctl --user status
    obsidian-backup.service`) now and then.
@@ -116,7 +119,8 @@ scripts/backup.sh --restic snapshots
 scripts/backup.sh --restic restore latest --target "$(mktemp -d)"
 ```
 
-Compare a few notes with the vault. Passed on 2026-12-17; repeat it after any key rotation. To restore for real, restore to a new directory and copy files
+Compare a few notes with the vault. Passed on 2026-12-17; repeat it after any
+key rotation. To restore for real, restore to a new directory and copy files
 back; never restore over the **Real vault**.
 
 ## Rotate the access key
