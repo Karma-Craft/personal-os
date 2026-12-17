@@ -70,20 +70,32 @@ Order matters. Steps 2 and 3 change live systems: they are **Operations**.
 5. **Initialise the repository once:**
 
    ```sh
-   set -a; . ~/.config/obsidian-backup/env; set +a
-   restic init
+   scripts/backup.sh --restic init
    ```
+
+   `--restic` runs restic with the env file parsed by the same literal parser
+   as the backup, so passwords containing `$`, `#`, spaces or `&` behave the
+   same here and in the timer.
 
 6. **Install and enable the timer:**
 
    ```sh
-   mkdir -p ~/.config/systemd/user
+   mkdir -p ~/.config/systemd/user ~/.cache/restic
    cp systemd/obsidian-backup.{service,timer} ~/.config/systemd/user/
    systemctl --user daemon-reload
    systemctl --user enable --now obsidian-backup.timer
    systemctl --user start obsidian-backup.service   # first run now
-   journalctl --user -u obsidian-backup.service     # read the result
+   journalctl --user -u obsidian-backup             # read the result
    ```
+
+   **That first manual run and its journal are the check** that the unit finds
+   restic and can write its cache. `restic` must be installed on the host
+   (nix profile or nix-config), not only in devenv; the unit's `Environment=PATH=`
+   covers `~/.nix-profile/bin` and `/run/current-system/sw/bin`. The unit is
+   sandboxed (`ProtectSystem=strict`, `ProtectHome=read-only`, writable only
+   under `~/.cache/restic`). A failed run is not announced anywhere: check
+   `journalctl --user -u obsidian-backup` (or `systemctl --user status
+   obsidian-backup.service`) now and then.
 
    The unit assumes the repo at `~/Documents/projects/personal-os`; edit
    `ExecStart` otherwise. The timer is daily with up to 30 minutes of random
@@ -96,9 +108,8 @@ Do this once after the first backup, and after any key rotation. It reads the
 repository but changes nothing, and restores to a scratch directory:
 
 ```sh
-set -a; . ~/.config/obsidian-backup/env; set +a
-restic snapshots
-restic restore latest --target "$(mktemp -d)"
+scripts/backup.sh --restic snapshots
+scripts/backup.sh --restic restore latest --target "$(mktemp -d)"
 ```
 
 Compare a few notes with the vault. Until you've done this, treat the backup as
@@ -121,12 +132,33 @@ The restic password is separate: to change it, use `restic key add` and
   compromise or closure takes the backup too. Cross-account or off-AWS copies
   are not covered.
 - **The key lives on the desktop** in the env file. Malware running as you can
-  read it and delete the current objects. Versioning keeps noncurrent versions
-  for 7 days, and the key can't delete versions, but a repository `prune` by an
-  attacker could still destroy restic's data within that window.
+  read it and delete the current objects, but the key lacks
+  `s3:DeleteObjectVersion`, so a malicious `prune` only adds delete markers:
+  the old versions survive for 7 days. See
+  [Recover after a bad prune](#recover-after-a-bad-prune).
 - **Losing the restic password is unrecoverable.** Keep it in 1Password only.
 - Retention is 7 days: a problem noticed later has no snapshot to restore.
+  After an outage longer than 7 days the next run keeps only the newest
+  snapshot, because `--keep-within` counts back from the latest snapshot.
 - Excluded folders (`.trash` and the tool caches) are not backed up.
+
+## Recover after a bad prune
+
+Untested. Use an admin credential, **not** the backup key (it cannot delete
+versions). Replace `$B` with the bucket name and work within 7 days:
+
+```sh
+# 1. See the delete markers and versions
+aws s3api list-object-versions --bucket "$B" --query '{M:DeleteMarkers[?IsLatest],V:Versions[?!IsLatest]}'
+# 2a. Remove a delete marker to bring the object back
+aws s3api delete-object --bucket "$B" --key <key> --version-id <marker-version-id>
+# 2b. Or copy an old version over the current one
+aws s3api copy-object --bucket "$B" --key <key> --copy-source "$B/<key>?versionId=<version-id>"
+```
+
+Repeat per key (script it with `list-object-versions`), then run
+`scripts/backup.sh --restic check`. Follow-ups not done: a weekly-check marker
+file, an ownership check, a bucket TLS-only policy and exclude-glob escaping.
 
 ## Check
 

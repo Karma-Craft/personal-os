@@ -39,7 +39,8 @@ const bucket = new aws.s3.Bucket(
 );
 
 // Losing any of these would expose the backups or drop their protection, so
-// Pulumi refuses to delete them too. There is deliberately no CORS
+// Pulumi refuses to delete them too (as it does the lifecycle configuration
+// below). There is deliberately no CORS
 // configuration: nothing browser-side reaches this bucket.
 new aws.s3.BucketPublicAccessBlock(
   "obsidian-backup",
@@ -71,7 +72,8 @@ new aws.s3.BucketServerSideEncryptionConfiguration(
   { protect: true },
 );
 
-// Lifecycle needs versioning on first.
+// Lifecycle needs versioning on first. Protected too: deleting it would
+// silently stop expiry and let versions pile up.
 new aws.s3.BucketLifecycleConfiguration(
   "obsidian-backup",
   {
@@ -82,11 +84,12 @@ new aws.s3.BucketLifecycleConfiguration(
         status: "Enabled",
         filter: {},
         noncurrentVersionExpiration: { noncurrentDays: 7 },
+        expiration: { expiredObjectDeleteMarker: true },
         abortIncompleteMultipartUpload: { daysAfterInitiation: 1 },
       },
     ],
   },
-  { dependsOn: [versioning] },
+  { dependsOn: [versioning], protect: true },
 );
 
 const user = new aws.iam.User("obsidian-backup", {

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type Inputs,
@@ -101,12 +100,18 @@ describe("bucket", () => {
     expect(await outputValue(stack.program.bucketName)).toBe(bucketName);
   });
 
-  it("is protected from deletion, with its versioning, encryption and access block", () => {
-    // `protect` is a resource option the mocks don't record, so check the source.
-    const source = readFileSync(`${__dirname}/index.ts`, "utf8");
-    const protectedCount = source.match(/\{ protect: true \}/g)?.length ?? 0;
-    // bucket, public access block, versioning, encryption
-    expect(protectedCount).toBe(4);
+  it("protects exactly the bucket, access block, versioning, encryption and lifecycle", () => {
+    // `protect` is read from each registration request by the mock helper.
+    const protectedKeys = stack.protectedKeys();
+    expect(protectedKeys).toEqual(
+      [
+        `${types.bucket}::obsidian-backup`,
+        `${types.publicAccessBlock}::obsidian-backup`,
+        `${types.versioning}::obsidian-backup`,
+        `${types.encryption}::obsidian-backup`,
+        `${types.lifecycle}::obsidian-backup`,
+      ].toSorted(),
+    );
     expect(stack.resource(types.bucket, "obsidian-backup").forceDestroy).toBe(false);
   });
 
@@ -139,8 +144,9 @@ describe("bucket", () => {
       noncurrentVersionExpiration: { noncurrentDays: 7 },
       abortIncompleteMultipartUpload: { daysAfterInitiation: 1 },
     });
-    // No rule expires current objects: restic's forget does that.
-    expect(rules[0]).not.toHaveProperty("expiration");
+    // Only expired delete markers go; no rule expires current objects by age,
+    // restic's forget does that.
+    expect(rules[0].expiration).toEqual({ expiredObjectDeleteMarker: true });
   });
 });
 

@@ -51,6 +51,12 @@ function backup(extraEnv: Record<string, string> = {}) {
   });
 }
 
+const run = (args: string[], extraEnv: Record<string, string> = {}) =>
+  spawnSync("bash", [script, ...args], {
+    env: { PATH: process.env.PATH, HOME: root, OBSIDIAN_BACKUP_ENV_FILE: envFile, ...extraEnv },
+    encoding: "utf8",
+  });
+
 const snapshots = (): { time: string }[] => JSON.parse(restic(["snapshots", "--json"]));
 const stamp = (daysAgo: number) =>
   new Date(Date.now() - daysAgo * 86_400_000)
@@ -149,6 +155,47 @@ describe.skipIf(!hasRestic)("backup.sh", () => {
     const result = backup({ OBSIDIAN_BACKUP_DAY_OF_WEEK: "7" });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("weekly repository check");
+  });
+});
+
+describe.skipIf(!hasRestic)("backup.sh --restic", () => {
+  beforeAll(() => {
+    root = mkdtempSync(path.join(tmpdir(), "obsidian-backup-r-"));
+    repo = path.join(root, "repo");
+    envFile = path.join(root, "env");
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("reads awkward passwords literally ($, #, spaces, &)", () => {
+    const awkward = "p$HOME #x & y 'q' \"z\"";
+    writeFileSync(envFile, `RESTIC_REPOSITORY=${repo}\nRESTIC_PASSWORD=${awkward}\n`);
+    chmodSync(envFile, 0o600);
+    const init = run(["--restic", "init", "--quiet"]);
+    expect(init.status, init.stderr).toBe(0);
+    const snaps = run(["--restic", "snapshots", "--quiet"]);
+    expect(snaps.status, snaps.stderr).toBe(0);
+    expect(snaps.stdout + snaps.stderr).not.toContain(awkward);
+    // The wrong password must fail, proving the right one was really used.
+    const wrong = run(["--restic", "snapshots"], { RESTIC_PASSWORD: "other" });
+    expect(wrong.status).not.toBe(0);
+  });
+
+  it("lets an already-set environment variable win over the env file", () => {
+    const result = run(["--restic", "snapshots"], { RESTIC_PASSWORD: "not-the-file-value" });
+    expect(result.status).not.toBe(0);
+  });
+
+  it("still refuses a loose env file mode", () => {
+    chmodSync(envFile, 0o644);
+    const result = run(["--restic", "snapshots"]);
+    chmodSync(envFile, 0o600);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("mode '644'");
+  });
+
+  it("refuses unknown arguments and a bare --restic", () => {
+    expect(run(["--bogus"]).status).not.toBe(0);
+    expect(run(["--restic"]).stderr).toContain("usage");
   });
 });
 
