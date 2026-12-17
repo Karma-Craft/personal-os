@@ -1,0 +1,157 @@
+// Runs scripts/backup.sh against an invented vault and a temporary local
+// restic repository. Nothing reaches AWS, 1Password or the real vault. The
+// suite skips when restic is not on PATH; devenv.nix provides it.
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const hasRestic = spawnSync("restic", ["version"]).status === 0;
+const script = path.join(__dirname, "backup.sh");
+const password = "invented-test-password";
+
+let root: string;
+let vault: string;
+let repo: string;
+let envFile: string;
+
+function writeEnv(mode: number) {
+  writeFileSync(
+    envFile,
+    [
+      `RESTIC_REPOSITORY=${repo}`,
+      `RESTIC_PASSWORD=${password}`,
+      `OBSIDIAN_VAULT=${vault}`,
+      "UNRELATED=ignored",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(envFile, mode);
+}
+
+function restic(args: string[]) {
+  const result = spawnSync("restic", ["--quiet", ...args], {
+    env: { ...process.env, RESTIC_REPOSITORY: repo, RESTIC_PASSWORD: password },
+    encoding: "utf8",
+  });
+  expect(result.status, result.stderr).toBe(0);
+  return result.stdout;
+}
+
+function backup(extraEnv: Record<string, string> = {}) {
+  return spawnSync("bash", [script], {
+    env: {
+      PATH: process.env.PATH,
+      HOME: root,
+      OBSIDIAN_BACKUP_ENV_FILE: envFile,
+      ...extraEnv,
+    },
+    encoding: "utf8",
+  });
+}
+
+const snapshots = (): { time: string }[] => JSON.parse(restic(["snapshots", "--json"]));
+const stamp = (daysAgo: number) =>
+  new Date(Date.now() - daysAgo * 86_400_000)
+    .toISOString()
+    .replace("T", " ")
+    .replace(/\.\d+Z$/, "");
+
+describe.skipIf(!hasRestic)("backup.sh", () => {
+  beforeAll(() => {
+    root = mkdtempSync(path.join(tmpdir(), "obsidian-backup-"));
+    vault = path.join(root, "vault");
+    repo = path.join(root, "repo");
+    envFile = path.join(root, "env");
+    const files = [
+      "notes/a.md",
+      "notes/b.md",
+      ".obsidian/app.json",
+      ".trash/deleted.md",
+      ".smart-env/index.json",
+      ".tokensave/db",
+      ".idea/workspace.xml",
+      ".copilot/state",
+      ".opencode/state",
+    ];
+    for (const file of files) {
+      mkdirSync(path.join(vault, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(vault, file), `invented ${file}\n`);
+    }
+    writeEnv(0o600);
+    restic(["init"]);
+    // One snapshot 30 days old and one 3 days old, made with restic's --time.
+    restic(["backup", vault, "--time", stamp(30)]);
+    restic(["backup", vault, "--time", stamp(3)]);
+  });
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("refuses an env file with a loose mode, and never prints the password", () => {
+    writeEnv(0o644);
+    const result = backup();
+    writeEnv(0o600);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("mode '644'");
+    expect(result.stdout + result.stderr).not.toContain(password);
+    expect(snapshots()).toHaveLength(2);
+  });
+
+  it("refuses a missing env file", () => {
+    const result = spawnSync("bash", [script], {
+      env: {
+        PATH: process.env.PATH,
+        HOME: root,
+        OBSIDIAN_BACKUP_ENV_FILE: path.join(root, "absent"),
+      },
+      encoding: "utf8",
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("is missing");
+  });
+
+  it("refuses a vault that does not exist", () => {
+    const result = backup({ OBSIDIAN_VAULT: path.join(root, "nope") });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("does not exist");
+  });
+
+  it("snapshots the vault without the excluded folders, then keeps only the last 7 days", () => {
+    const result = backup({ OBSIDIAN_BACKUP_DAY_OF_WEEK: "1" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout + result.stderr).not.toContain(password);
+    // Monday: no weekly check.
+    expect(result.stdout).not.toContain("weekly repository check");
+
+    const listing = restic(["ls", "latest"]);
+    expect(listing).toContain("notes/a.md");
+    expect(listing).toContain(".obsidian/app.json");
+    for (const excluded of [
+      ".trash",
+      ".smart-env",
+      ".tokensave",
+      ".idea",
+      ".copilot",
+      ".opencode",
+    ]) {
+      expect(listing, excluded).not.toContain(`/${excluded}`);
+    }
+
+    // The 30-day-old snapshot is gone; the 3-day-old one and the new one stay.
+    const times = snapshots().map((s) => Date.parse(s.time));
+    expect(times).toHaveLength(2);
+    const eightDaysAgo = Date.now() - 8 * 86_400_000;
+    expect(times.every((t) => t > eightDaysAgo)).toBe(true);
+  });
+
+  it("checks the repository on Sunday", () => {
+    const result = backup({ OBSIDIAN_BACKUP_DAY_OF_WEEK: "7" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("weekly repository check");
+  });
+});
+
+describe.skipIf(hasRestic)("backup.sh without restic", () => {
+  it.skip("skipped: restic is not on PATH (run inside devenv shell)", () => {});
+});

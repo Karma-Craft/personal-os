@@ -1,0 +1,67 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+project:
+  name: obsidian-backup
+
+tasks:
+  # See infra/obsidian-sync/moon.yml for why install runs a script, and for
+  # how the cloud tasks below work. They never run in CI.
+  install:
+    command: '$workspaceRoot/scripts/npm-install-if-stale.sh .'
+    options:
+      cache: false
+  format:
+    command: 'npm run format'
+    deps:
+      - 'install'
+  format-fix:
+    command: 'npm run format:fix'
+    deps:
+      - 'install'
+    options:
+      cache: false
+      runInCI: false
+  lint:
+    command: 'npm run lint'
+    deps:
+      - 'install'
+      - 'typecheck'
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/pulumi scripts/backup.sh'
+    inputs:
+      - 'scripts/pulumi'
+      - 'scripts/backup.sh'
+  typecheck:
+    command: 'npm run typecheck'
+    deps:
+      - 'install'
+  test:
+    command: 'npm run test'
+    deps:
+      - 'install'
+    options:
+      cache: false
+
+  preview:
+    command: 'scripts/pulumi preview'
+    deps:
+      - 'install'
+    options:
+      cache: false
+      runInCI: false
+  up:
+    command: 'scripts/pulumi up'
+    deps:
+      - 'install'
+    options:
+      cache: false
+      interactive: true
+      runInCI: false
+  outputs:
+    command: 'scripts/pulumi stack output'
+    deps:
+      - 'install'
+    options:
+      cache: false
+      runInCI: false

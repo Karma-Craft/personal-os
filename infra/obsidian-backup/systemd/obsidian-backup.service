@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the Obsidian vault to S3 with restic
+Documentation=file://%h/Documents/projects/personal-os/infra/obsidian-backup/README.md
+
+[Service]
+Type=oneshot
+# Adjust if the repo lives elsewhere. Credentials come from
+# ~/.config/obsidian-backup/env (mode 0600); see the README.
+ExecStart=%h/Documents/projects/personal-os/infra/obsidian-backup/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
