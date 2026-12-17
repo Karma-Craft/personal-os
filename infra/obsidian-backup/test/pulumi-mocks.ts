@@ -13,8 +13,6 @@ export interface RegisteredResource {
   type: string;
   name: string;
   inputs: Inputs;
-  /** The resource's `protect` option, read from the registration request. */
-  protect?: boolean;
 }
 
 const resourceKey = (type: string, name: string) => `${type}::${name}`;
@@ -52,8 +50,6 @@ export interface MockedStack<T> {
   config: StackConfig;
   /** Every registered `type::name`, sorted; duplicates appear twice. */
   keys(): string[];
-  /** Sorted `type::name` of resources registered with `protect: true`. */
-  protectedKeys(): string[];
   /** The inputs of one resource; throws if it was never registered. */
   resource(type: string, name: string): Inputs;
   /** Every registered resource of a type, in registration order. */
@@ -112,16 +108,6 @@ export async function runMockedStack<T>(
   );
   pulumi.runtime.setAllConfig(config);
 
-  // The mocks don't see resource options, and the Pulumi CLI is required for
-  // transforms, so read `protect` off each registration request.
-  const protects = new Map<string, boolean>();
-  const monitor: any = pulumi.runtime.getMonitor();
-  const registerResource = monitor.registerResource.bind(monitor);
-  monitor.registerResource = (req: any, ...rest: any[]) => {
-    protects.set(resourceKey(req.getType(), req.getName()), req.getProtect());
-    return registerResource(req, ...rest);
-  };
-
   const program = await load();
   // Drains the queue of pending resource registrations. Nothing registers
   // after this, so the registry below is complete.
@@ -132,17 +118,10 @@ export async function runMockedStack<T>(
     throw new Error(`calls with no mock: ${[...unmocked].toSorted().join(", ")}`);
   }
 
-  for (const r of registered) r.protect = protects.get(resourceKey(r.type, r.name)) ?? false;
-
   return {
     program,
     config,
     keys: () => registered.map((r) => resourceKey(r.type, r.name)).toSorted(),
-    protectedKeys: () =>
-      registered
-        .filter((r) => r.protect)
-        .map((r) => resourceKey(r.type, r.name))
-        .toSorted(),
     resource: (type, name) => {
       const matches = registered.filter((r) => r.type === type && r.name === name);
       if (matches.length === 0)

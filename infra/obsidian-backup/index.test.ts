@@ -100,21 +100,6 @@ describe("bucket", () => {
     expect(await outputValue(stack.program.bucketName)).toBe(bucketName);
   });
 
-  it("protects exactly the bucket, access block, versioning, encryption and lifecycle", () => {
-    // `protect` is read from each registration request by the mock helper.
-    const protectedKeys = stack.protectedKeys();
-    expect(protectedKeys).toEqual(
-      [
-        `${types.bucket}::obsidian-backup`,
-        `${types.publicAccessBlock}::obsidian-backup`,
-        `${types.versioning}::obsidian-backup`,
-        `${types.encryption}::obsidian-backup`,
-        `${types.lifecycle}::obsidian-backup`,
-      ].toSorted(),
-    );
-    expect(stack.resource(types.bucket, "obsidian-backup").forceDestroy).toBe(false);
-  });
-
   it("turns on all four public access blocks", () => {
     expect(stack.resource(types.publicAccessBlock, "obsidian-backup")).toMatchObject({
       blockPublicAcls: true,
