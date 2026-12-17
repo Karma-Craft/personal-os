@@ -102,7 +102,7 @@ every device.
 
 ### Recovery
 
-Proposed, unverified until a restore test passes: keep an independent copy of
+Verified by a restore test on 2026-12-17 (init, one backup, `restic check`, restore matching the vault); the first 7-day prune and lifecycle expiry and the bad-prune recovery commands are still unobserved. Keep an independent copy of
 the plain files with a daily [restic](https://restic.net/) backup of the
 **Real vault** to a second S3 bucket, kept for 7 days. restic encrypts and
 deduplicates, and its snapshots are separate from LiveSync's journals, so a
@@ -241,7 +241,7 @@ Rules:
 | Conflict race: a phone edit can land between the writer's first `sync` and `put`. | Base-hash and post-sync checks; automatic merging off; create-only edits first. |
 | Not real-time: Object Storage mode syncs on a schedule or on events. | Claim only `applied_local`. Never claim delivery to other devices. |
 | Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; key readable by the LiveSync user only. Later: an alarm on unexpected deletions, per-device keys, prefix scoping, and no delete if LiveSync works without it. |
-| Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent restic backup of the plain files (see [Recovery](#recovery), proposed). |
+| Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent restic backup of the plain files (see [Recovery](#recovery)). |
 | Bidirectional mirror: a stray write to the mirror propagates. | Only the LiveSync user can write to it. |
 | Approval bypass: a durable "Allow always", a permissive policy, or a shell call to the writer skips per-edit approval. | Choose an approval channel the OpenCode user can't bypass, and test bypass attempts before enabling edits. |
 
@@ -257,7 +257,7 @@ Rules:
 - **Host key:** whether the remote host gets its own access key, and when to
   move to per-device keys scoped to a prefix.
 - **Backups:** how to keep the plain-file copy, and whether a restore test is
-  required before stage 3. The proposed restic backup in [Recovery](#recovery) covers the copy; the restore test is still open.
+  required before stage 3. The restic backup in [Recovery](#recovery) covers the copy, and its restore test passed on 2026-12-17; the first 7-day prune and the bad-prune recovery commands are still unobserved.
 - **Obsidian's own MCP:** Obsidian's roadmap lists MCP support. Whether to slow
   stage 3+ work until its details are public.
 

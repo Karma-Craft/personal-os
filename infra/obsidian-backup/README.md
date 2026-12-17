@@ -1,8 +1,10 @@
 # obsidian-backup
 
 Daily [restic](https://restic.net/) backup of the **Real vault** to a second S3
-bucket, kept for 7 days (a **Vault backup**). Status: **proposed and
-unverified** until you have done the [restore test](#restore-test). See the
+bucket, kept for 7 days (a **Vault backup**). Status: the
+[restore test](#restore-test) passed on 2026-12-17 (init, one backup,
+`restic check`, a restore matching the vault). Still **unverified**: the first
+7-day prune and lifecycle expiry, and the bad-prune recovery commands. See the
 [vault design's Recovery section](../../docs/designs/obsidian-vault-mcp.md#recovery)
 and its sibling project [obsidian-sync](../obsidian-sync/README.md), whose
 conventions this follows.
@@ -31,7 +33,7 @@ Pulumi (the `dev` stack, `us-east-2`) creates:
 
 `scripts/backup.sh` runs `restic backup` with the excludes `.trash`,
 `.smart-env`, `.tokensave`, `.idea`, `.copilot` and `.opencode`, then
-`restic forget --keep-within 7d --prune`, and on Sundays `restic check`. It
+`restic forget --keep-within 7d --group-by '' --prune` (retention covers the whole repository, whatever the host or path), and on Sundays `restic check`. It
 fails with a nonzero exit and a message on any problem and never prints
 credentials.
 
@@ -93,7 +95,9 @@ Order matters. Steps 2 and 3 change live systems: they are **Operations**.
    (nix profile or nix-config), not only in devenv; the unit's `Environment=PATH=`
    covers `~/.nix-profile/bin` and `/run/current-system/sw/bin`. The unit is
    sandboxed (`ProtectSystem=strict`, `ProtectHome=read-only`, writable only
-   under `~/.cache/restic`). A failed run is not announced anywhere: check
+   under `~/.cache/restic`). A failed run is retried by systemd
+   (`Restart=on-failure`, every 10 minutes, at most 3 times per hour) but is not
+   announced anywhere: check
    `journalctl --user -u obsidian-backup` (or `systemctl --user status
    obsidian-backup.service`) now and then.
 
@@ -112,8 +116,7 @@ scripts/backup.sh --restic snapshots
 scripts/backup.sh --restic restore latest --target "$(mktemp -d)"
 ```
 
-Compare a few notes with the vault. Until you've done this, treat the backup as
-unverified. To restore for real, restore to a new directory and copy files
+Compare a few notes with the vault. Passed on 2026-12-17; repeat it after any key rotation. To restore for real, restore to a new directory and copy files
 back; never restore over the **Real vault**.
 
 ## Rotate the access key

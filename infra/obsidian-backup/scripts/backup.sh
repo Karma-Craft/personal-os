@@ -97,7 +97,7 @@ elif [[ "$backup_status" != 0 ]]; then
 fi
 
 printf 'obsidian-backup: forgetting snapshots older than 7 days\n'
-restic forget --keep-within 7d --prune || die "restic forget failed."
+restic forget --keep-within 7d --group-by '' --prune || die "restic forget failed."
 
 # date +%u: 1 (Monday) to 7 (Sunday). The override is for tests.
 if [[ "${OBSIDIAN_BACKUP_DAY_OF_WEEK:-$(date +%u)}" == 7 ]]; then

@@ -2,7 +2,7 @@
 // restic repository. Nothing reaches AWS, 1Password or the real vault. The
 // suite skips when restic is not on PATH; devenv.nix provides it.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as Path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -155,6 +155,61 @@ describe.skipIf(!hasRestic)("backup.sh", () => {
     const result = backup({ OBSIDIAN_BACKUP_DAY_OF_WEEK: "7" });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("weekly repository check");
+  });
+});
+
+describe.skipIf(!hasRestic)("backup.sh retention and edge cases", () => {
+  beforeAll(() => {
+    root = mkdtempSync(Path.join(tmpdir(), "obsidian-backup-e-"));
+    vault = Path.join(root, "vault");
+    repo = Path.join(root, "repo");
+    envFile = Path.join(root, "env");
+    mkdirSync(vault, { recursive: true });
+    writeFileSync(Path.join(vault, "a.md"), "invented\n");
+    writeEnv(0o600);
+    restic(["init"]);
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("accepts an env file with mode 0400", () => {
+    writeEnv(0o600);
+    chmodSync(envFile, 0o400);
+    const result = backup({ OBSIDIAN_BACKUP_DAY_OF_WEEK: "1" });
+    chmodSync(envFile, 0o600);
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("prunes old snapshots of any host and path, not only the vault's group", () => {
+    const other = Path.join(root, "other");
+    mkdirSync(other);
+    writeFileSync(Path.join(other, "x.md"), "invented\n");
+    restic(["backup", other, "--host", "elsewhere", "--time", stamp(30)]);
+    expect(snapshots().length).toBeGreaterThan(1);
+    const result = backup({ OBSIDIAN_BACKUP_DAY_OF_WEEK: "1" });
+    expect(result.status, result.stderr).toBe(0);
+    const times = snapshots().map((s) => Date.parse(s.time));
+    expect(times.every((t) => t > Date.now() - 8 * 86_400_000)).toBe(true);
+  });
+
+  it("treats restic backup exit 3 as a warning and still runs forget", () => {
+    const realRestic = spawnSync("bash", ["-c", "command -v restic"], {
+      encoding: "utf8",
+    }).stdout.trim();
+    const bin = Path.join(root, "stub-bin");
+    const log = Path.join(root, "restic.log");
+    mkdirSync(bin);
+    writeFileSync(
+      Path.join(bin, "restic"),
+      `#!/bin/sh\necho "$1" >> '${log}'\n[ "$1" = backup ] && exit 3\nexec '${realRestic}' "$@"\n`,
+    );
+    chmodSync(Path.join(bin, "restic"), 0o755);
+    const result = backup({
+      OBSIDIAN_BACKUP_DAY_OF_WEEK: "1",
+      PATH: `${bin}:${process.env.PATH}`,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("warning: some files were unreadable");
+    expect(readFileSync(log, "utf8").split("\n")).toEqual(["backup", "forget", ""]);
   });
 });
 
