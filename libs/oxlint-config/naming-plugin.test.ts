@@ -12,6 +12,8 @@ new RuleTester().run("pascal-case-namespace-imports", pascalCaseNamespaceImports
     'import * as AWS from "@pulumi/aws";',
     'import { readFile } from "node:fs/promises";',
     'import path from "node:path";',
+    'export * as Foo from "x";',
+    'export * from "x";',
   ],
   invalid: [
     {
@@ -30,11 +32,15 @@ new RuleTester().run("pascal-case-namespace-imports", pascalCaseNamespaceImports
       code: 'import * as $foo from "x";',
       errors: [{ message: 'Namespace import "$foo" must be PascalCase.' }],
     },
+    {
+      code: 'export * as foo from "x";',
+      errors: [{ message: 'Namespace re-export "foo" must be PascalCase, such as "Foo".' }],
+    },
   ],
 });
 
 const fileError =
-  "Write this file in TypeScript (.ts or .tsx), or disable this rule with a reason.";
+  "Write this file with a TypeScript extension (.ts, .tsx, .mts or .cts), or disable this rule with a reason.";
 
 new RuleTester().run("typescript-file-extension", typescriptFileExtension, {
   valid: [

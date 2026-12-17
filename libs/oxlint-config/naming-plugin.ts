@@ -17,29 +17,36 @@ function toPascalCase(name: string): string {
     .join("");
 }
 
-// `import * as Pulumi from "@pulumi/pulumi"`, not `import * as pulumi`.
-// Acronyms in all caps are allowed: `AWS`, `Pulumi`, and `OnePassword` pass.
+// Namespace imports and re-exports: `import * as Pulumi from "@pulumi/pulumi"`
+// and `export * as Pulumi from "..."`, not `pulumi`. Names are PascalCase, or
+// all-caps acronyms like `AWS`.
 export const pascalCaseNamespaceImports: Rule = {
   meta: { type: "suggestion" },
   create(context) {
+    function check(
+      node: Parameters<typeof context.report>[0]["node"] & { name: string },
+      kind: string,
+    ) {
+      const name = node.name;
+      if (!pascalCase.test(name)) {
+        const suggestion = toPascalCase(name);
+        const example = pascalCase.test(suggestion) ? `, such as "${suggestion}"` : "";
+        context.report({ node, message: `${kind} "${name}" must be PascalCase${example}.` });
+      }
+    }
     return {
       ImportNamespaceSpecifier(node) {
-        const name = node.local.name;
-        if (!pascalCase.test(name)) {
-          const suggestion = toPascalCase(name);
-          const example = pascalCase.test(suggestion) ? `, such as "${suggestion}"` : "";
-          context.report({
-            node: node.local,
-            message: `Namespace import "${name}" must be PascalCase${example}.`,
-          });
-        }
+        check(node.local, "Namespace import");
+      },
+      ExportAllDeclaration(node) {
+        if (node.exported?.type === "Identifier") check(node.exported, "Namespace re-export");
       },
     };
   },
 };
 
-// Code is TypeScript (docs/agents/coding-conventions.md). No upstream rule
-// checks file extensions. A JavaScript file that must stay JavaScript opts out
+// Code is TypeScript (docs/agents/coding-conventions.md). There is no upstream
+// oxc issue for a file-extension rule, and ESLint has no equivalent core rule. A JavaScript file that must stay JavaScript opts out
 // with `/* oxlint-disable naming/typescript-file-extension -- <reason> */`.
 export const typescriptFileExtension: Rule = {
   meta: { type: "suggestion" },
@@ -50,7 +57,7 @@ export const typescriptFileExtension: Rule = {
           context.report({
             node,
             message:
-              "Write this file in TypeScript (.ts or .tsx), or disable this rule with a reason.",
+              "Write this file with a TypeScript extension (.ts, .tsx, .mts or .cts), or disable this rule with a reason.",
           });
         }
       },

@@ -16,12 +16,12 @@ rules specific to it:
 
 ## Custom rules
 
-- `naming/pascal-case-namespace-imports`: namespace imports use PascalCase,
-  such as `import * as Pulumi from "@pulumi/pulumi"`. Acronyms in all caps
-  are allowed: `AWS`, `Pulumi`, and `OnePassword` all pass. Replace it with
+- `naming/pascal-case-namespace-imports`: namespace imports and re-exports
+  use PascalCase, or all-caps acronyms like `AWS`, such as
+  `import * as Pulumi from "@pulumi/pulumi"` or `export * as Pulumi from "..."`. Replace it with
   the built-in `naming-convention` rule once oxlint ships it
   ([tsgolint#186](https://github.com/oxc-project/tsgolint/issues/186)).
-- `naming/typescript-file-extension`: code files use `.ts` or `.tsx`, not
+- `naming/typescript-file-extension`: code files use a TypeScript extension (`.ts`, `.tsx`, `.mts` or `.cts`), not
   JavaScript extensions. A file whose loader can't run TypeScript opts out
   with `/* oxlint-disable naming/typescript-file-extension -- <reason> */`.
 
