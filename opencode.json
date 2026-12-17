@@ -4,7 +4,11 @@
     "servers": {
       "codegraph": {
         "type": "local",
-        "command": ["./node_modules/.bin/codegraph", "serve", "--mcp"],
+        "command": [
+          "./node_modules/.bin/codegraph",
+          "serve",
+          "--mcp"
+        ],
         "cwd": ".",
         "environment": {
           "CODEGRAPH_DIR": ".codegraph"
@@ -12,5 +16,11 @@
         "disabled": true
       }
     }
+  },
+  "instructions": [
+    "docs/agents/*.md"
+  ],
+  "formatter": {
+    "oxfmt": {}
   }
 }
