@@ -11,18 +11,6 @@ tasks:
     script: 'shellcheck *.sh'
     inputs:
       - '*.sh'
-  typecheck:
-    command: 'bunx tsc --noEmit'
-  # Runs the shared Pulumi wrapper offline against each project's stub.
-  test:
-    command: 'bunx vitest run'
-    inputs:
-      - '*.sh'
-      - '*.test.ts'
-      - '/infra/*/scripts/pulumi'
-      - '/infra/*/Pulumi.yaml'
-    options:
-      cache: false
   # Runs .github/workflows/ci.yml locally with act; see README.md.
   # Arguments after `--` go to act, e.g. `-- -j checks`.
   act:

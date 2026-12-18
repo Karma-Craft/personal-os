@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const passphraseRef = "op://Cloud Services/pulumi-passphrase-personal-os/password";
 
 const projects = ["obsidian-sync", "obsidian-backup"];
-const repoRoot = Path.join(__dirname, "..");
+const repoRoot = Path.join(__dirname, "..", "..", "..");
 
 let root: string;
 let projectDir: string;
@@ -73,44 +73,44 @@ fi`,
   }
 }
 
+function run(args: string[], env: Record<string, string> = {}) {
+  rmSync(log, { force: true });
+  // Only PATH and HOME from the caller, so its STACK, OP_* or passphrase
+  // can't leak in. The stubs come first on PATH; bash is found on PATH.
+  const result = spawnSync("bash", [Path.join(projectDir, "scripts", "pulumi"), ...args], {
+    encoding: "utf8",
+    env: {
+      PATH: `${bin}${Path.delimiter}${process.env.PATH}`,
+      HOME: root,
+      STUB_LOG: log,
+      ...env,
+    },
+  });
+  let lines: string[][] = [];
+  try {
+    lines = readFileSync(log, "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line) => line.split("\t"));
+  } catch {}
+  const calls = (name: string) => lines.filter((line) => line[0] === name).map((l) => l.slice(1));
+  return { status: result.status, stderr: result.stderr, calls };
+}
+
+// The Pulumi arguments after the script's own `-C <project dir>`.
+function pulumiArgs(args: string[], env?: Record<string, string>) {
+  const result = run(args, env);
+  expect(result.stderr).toBe("");
+  expect(result.status).toBe(0);
+  const [call] = result.calls("pulumi");
+  expect(call.slice(0, 2)).toEqual(["-C", projectDir]);
+  return call.slice(2);
+}
+
 describe.each(projects)("%s", (project) => {
   beforeAll(() => setup(project));
 
   afterAll(() => rmSync(root, { recursive: true, force: true }));
-
-  function run(args: string[], env: Record<string, string> = {}) {
-    rmSync(log, { force: true });
-    // Only PATH and HOME from the caller, so its STACK, OP_* or passphrase
-    // can't leak in. The stubs come first on PATH; bash is found on PATH.
-    const result = spawnSync("bash", [Path.join(projectDir, "scripts", "pulumi"), ...args], {
-      encoding: "utf8",
-      env: {
-        PATH: `${bin}${Path.delimiter}${process.env.PATH}`,
-        HOME: root,
-        STUB_LOG: log,
-        ...env,
-      },
-    });
-    let lines: string[][] = [];
-    try {
-      lines = readFileSync(log, "utf8")
-        .trimEnd()
-        .split("\n")
-        .map((line) => line.split("\t"));
-    } catch {}
-    const calls = (name: string) => lines.filter((line) => line[0] === name).map((l) => l.slice(1));
-    return { status: result.status, stderr: result.stderr, calls };
-  }
-
-  // The Pulumi arguments after the script's own `-C <project dir>`.
-  function pulumiArgs(args: string[], env?: Record<string, string>) {
-    const result = run(args, env);
-    expect(result.stderr).toBe("");
-    expect(result.status).toBe(0);
-    const [call] = result.calls("pulumi");
-    expect(call.slice(0, 2)).toEqual(["-C", projectDir]);
-    return call.slice(2);
-  }
 
   describe("the default stack", () => {
     it("targets dev for preview", () => {

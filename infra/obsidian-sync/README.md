@@ -175,8 +175,8 @@ The tests run the program against Pulumi mocks with the committed `dev`
 config, so they need no AWS credentials, state or passphrase; see
 `index.test.ts` for what they cover and `test/pulumi-mocks.ts` for the helper.
 `scripts/pulumi` is a stub for the shared wrapper `scripts/pulumi-project.sh`
-at the repo root, which `scripts/pulumi-project.test.ts` there runs (with stub
-`op` and `pulumi` commands, against both infra projects) and asserts the exact arguments they get: the default
+at the repo root, which `scripts/pulumi-project.test.ts` in this project runs
+(with stub `op` and `pulumi` commands, against both infra projects) and asserts the exact arguments they get: the default
 stack, the refused flags and which commands run unmasked. None of these
 checks touch cloud resources or 1Password, so they don't replace reading the
 preview before an `up`.
