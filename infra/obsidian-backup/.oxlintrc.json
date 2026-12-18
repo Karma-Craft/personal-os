@@ -1,0 +1,8 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../libs/oxlint-config/base.json"],
+  "rules": {
+    // Pulumi declares resources by constructing them; the object is often unused.
+    "no-new": "off"
+  }
+}

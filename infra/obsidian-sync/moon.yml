@@ -29,6 +29,13 @@ tasks:
     command: 'bun run typecheck'
   test:
     command: 'bun run test'
+    # scripts/pulumi-project.test.ts runs the shared wrapper against both
+    # projects' stubs and Pulumi.yaml, so changes there rerun it.
+    inputs:
+      - '**/*'
+      - '/scripts/pulumi-project.sh'
+      - '/infra/obsidian-backup/scripts/pulumi'
+      - '/infra/obsidian-backup/Pulumi.yaml'
     options:
       cache: false
 

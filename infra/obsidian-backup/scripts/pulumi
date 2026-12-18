@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs the shared Pulumi wrapper for this project; see scripts/pulumi-project.sh
+# at the repo root.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PULUMI_PROJECT_DIR="$here" exec bash "$here/../../scripts/pulumi-project.sh" "$@"

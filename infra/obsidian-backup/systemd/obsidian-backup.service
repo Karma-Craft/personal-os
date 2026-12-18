@@ -1,0 +1,26 @@
+[Unit]
+Description=Back up the Obsidian vault to S3 with restic
+# At most 3 start attempts per hour, including retries.
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+Documentation=file://%h/Documents/projects/personal-os/infra/obsidian-backup/README.md
+
+[Service]
+Type=oneshot
+Restart=on-failure
+RestartSec=10min
+# Adjust if the repo lives elsewhere. Credentials come from
+# ~/.config/obsidian-backup/env (mode 0600); see the README.
+ExecStart=%h/Documents/projects/personal-os/infra/obsidian-backup/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+# restic must be installed on the host (nix profile or nix-config); the user
+# manager's PATH is minimal.
+Environment=PATH=%h/.nix-profile/bin:/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+# restic's cache; create it first with: mkdir -p ~/.cache/restic
+ReadWritePaths=%h/.cache/restic

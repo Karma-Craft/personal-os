@@ -34,6 +34,10 @@ _Avoid_: Test vault, staging
 A read-only copy of the **Vault** as plain files, kept up to date by sync, which is the only thing the vault server reads in remote use.
 _Avoid_: Vault folder, checkout
 
+**Vault backup**:
+A restic repository in its own S3 bucket, holding at most seven days of plain-file snapshots of the **Real vault**; it is independent of sync, so a bad sync cannot overwrite it.
+_Avoid_: Mirror, sync bucket
+
 **Edit**:
 A proposed create, replace or append on one note, bound to its exact path and bytes, that takes effect only after **Edit approval**.
 _Avoid_: Write, change, patch

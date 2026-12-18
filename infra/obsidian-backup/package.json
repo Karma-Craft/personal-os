@@ -1,0 +1,20 @@
+{
+  "name": "obsidian-backup",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "format": "oxfmt --check .",
+    "format:fix": "oxfmt .",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@1password/pulumi-onepassword": "1.2.1",
+    "@pulumi/aws": "7.56.0",
+    "@pulumi/pulumi": "3.280.0"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}
