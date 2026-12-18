@@ -14,6 +14,8 @@ For the local OpenCode command, see [change verification](agents/verify-change.m
 
 For vault sync and the planned vault MCP server, see the [Obsidian vault sync
 and MCP design](designs/obsidian-vault-mcp.md).
+For the daily vault backup to a second S3 bucket, see the
+[obsidian-backup runbook](../infra/obsidian-backup/README.md).
 For the planned always-on OpenCode host, see the [OpenCode remote host design](designs/opencode-remote-host.md).
 
 Design docs live in `docs/designs/`. Durable decisions live as ADRs in

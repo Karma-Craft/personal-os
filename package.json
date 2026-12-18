@@ -2,6 +2,7 @@
   "name": "personal-os-tooling",
   "private": true,
   "workspaces": [
+    "infra/obsidian-backup",
     "infra/obsidian-sync",
     "libs/oxlint-config"
   ],

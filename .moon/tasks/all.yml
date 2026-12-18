@@ -18,3 +18,5 @@ implicitInputs:
   # The root Bun workspace manifest and lockfile that JS projects install from.
   - '/package.json'
   - '/bun.lock'
+  # The shared Pulumi wrapper that the infra projects' scripts/pulumi run.
+  - '/scripts/pulumi-project.sh'

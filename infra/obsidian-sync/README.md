@@ -170,12 +170,13 @@ moon run :format :lint :test
 ```
 
 This is what the pre-push hook and CI run. Moon installs the Bun workspace
-first, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first.
+first, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first (the shared wrapper is checked by the `scripts` project).
 The tests run the program against Pulumi mocks with the committed `dev`
 config, so they need no AWS credentials, state or passphrase; see
 `index.test.ts` for what they cover and `test/pulumi-mocks.ts` for the helper.
-`scripts/pulumi.test.ts` runs a copy of `scripts/pulumi` with stub `op` and
-`pulumi` commands and asserts the exact arguments they get: the default
+`scripts/pulumi` is a stub for the shared wrapper `scripts/pulumi-project.sh`
+at the repo root, which `scripts/pulumi-project.test.ts` in this project runs
+(with stub `op` and `pulumi` commands, against both infra projects) and asserts the exact arguments they get: the default
 stack, the refused flags and which commands run unmasked. None of these
 checks touch cloud resources or 1Password, so they don't replace reading the
 preview before an `up`.

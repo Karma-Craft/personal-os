@@ -9,6 +9,8 @@
     pkgs.rtk
     # Lints the repo's shell scripts.
     pkgs.shellcheck
+    # Backs up the Obsidian vault (infra/obsidian-backup); its tests need it.
+    pkgs.restic
     pkgs.rustc
     pkgs.cargo
     pkgs.rustfmt

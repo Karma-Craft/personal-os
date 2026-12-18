@@ -1,0 +1,56 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+project:
+  name: obsidian-backup
+
+# Moon's Bun toolchain (.moon/toolchains.yml) installs the root workspace
+# before these tasks run, so a fresh clone needs no manual `bun install`.
+tasks:
+  format:
+    command: 'bun run format'
+  # Rewrites files, so it never runs in CI; `format` checks the result.
+  format-fix:
+    command: 'bun run format:fix'
+    options:
+      cache: false
+      runInCI: false
+  # Lint depends on typecheck and shellcheck, so `moon run :format :lint :test`
+  # also covers types and the shell wrapper.
+  lint:
+    command: 'bun run lint'
+    deps:
+      - 'typecheck'
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/pulumi scripts/backup.sh'
+    inputs:
+      - 'scripts/pulumi'
+      - 'scripts/backup.sh'
+  typecheck:
+    command: 'bun run typecheck'
+  test:
+    command: 'bun run test'
+    options:
+      cache: false
+
+  # Cloud tasks read or change live AWS and 1Password, so they never run in
+  # CI. scripts/pulumi resolves the stack passphrase from 1Password for the
+  # one command and targets $STACK (default dev). Arguments after `--` pass through to Pulumi.
+  preview:
+    command: 'scripts/pulumi preview'
+    options:
+      cache: false
+      runInCI: false
+  # An Operation: Pulumi shows the preview and asks before applying.
+  up:
+    command: 'scripts/pulumi up'
+    options:
+      cache: false
+      interactive: true
+      runInCI: false
+  # Non-secret outputs only. The access key's secret lives in 1Password.
+  outputs:
+    command: 'scripts/pulumi stack output'
+    options:
+      cache: false
+      runInCI: false
