@@ -12,4 +12,6 @@ vcs:
     pre-commit:
       - 'moon run :format --affected=local --status=staged --cache off'
     pre-push:
+      # The Checks read the working tree, so refuse to push from a dirty one.
+      - 'bash scripts/require-clean-tree.sh'
       - 'moon run :format :lint :test'

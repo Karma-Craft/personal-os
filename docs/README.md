@@ -76,8 +76,9 @@ project tools. Run `moon sync vcs-hooks` after changing the hook definitions.
 - **Pre-commit:** Moon uses staged paths to select affected `format` tasks.
   Those tasks read the working tree, not the staged contents.
 - **Pre-push:** Moon runs `format`, `lint`, and `test` tasks in the current
-  checkout. It does not check the exact pushed commit or verify each ref in a
-  multi-ref push.
+  checkout, after `scripts/require-clean-tree.sh` refuses a dirty tree, so the
+  Checks see the committed files. It still tests `HEAD`'s checkout, not the
+  exact commit of each ref in a multi-ref push.
 - **Skipping:** `--no-verify`, a commit made outside the devenv shell, or a
   checkout where no Moon task has run yet skips the hooks. Run
   `moon run :format :lint :test` by hand before merging in those cases.
