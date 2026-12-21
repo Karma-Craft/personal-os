@@ -60,34 +60,25 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 ## Local verification hooks
 
 The first interactive `devenv shell` in a checkout installs the hooks
-(`scripts/setup-shell.sh` runs `moon sync vcs-hooks`), and `vcs.sync: true` in
-`.moon/workspace.yml` refreshes them on every Moon task. Moon sets
-`core.hooksPath` to the checkout's `.moon/hooks` directory. They are the
-repository's only gate: there is no CI. Record any existing hook path before
-you first enter the shell, and do not install over custom or legacy file hooks
-without first migrating them:
+(`scripts/install-hooks.sh`), and `vcs.sync: true` in `.moon/workspace.yml`
+refreshes them on every Moon task. Moon sets `core.hooksPath` to the checkout's
+`.moon/hooks` directory. They are the repository's only gate: there is no CI.
+Record any existing hook path before you first enter the shell, and do not
+install over custom or legacy file hooks without first migrating them:
 
 ```sh
 git config --show-origin --show-scope --get-all core.hooksPath
 git rev-parse --git-path hooks
 ```
 
-Run `moon sync vcs-hooks` after changing the hook definitions. Moon does not
-overwrite an existing generated hook: delete `.moon/hooks/*` first, then sync.
+What each hook runs is defined in [`scripts/hook.sh`](../scripts/hook.sh); the
+Moon wiring is in `.moon/workspace.yml`. Read those for behavior. Caveats the
+scripts can't state:
 
-- **Pre-commit:** Moon uses staged paths to select affected `format` tasks.
-  Those tasks read the working tree, not the staged contents.
-- **Pre-push:** Moon runs `format`, `lint`, and `test` tasks in the current
-  checkout, after `scripts/require-clean-tree.sh` refuses a dirty tree, so the
-  Checks see the committed files. It still tests `HEAD`'s checkout, not the
-  exact commit of each ref in a multi-ref push.
-- **Outside the devenv shell:** the hooks call `scripts/in-devenv.sh`, which
-  enters `devenv shell` unless `DEVENV_ROOT` is set, so commits from an IDE or a
-  plain shell are still checked.
-- **Other worktrees and older branches:** `core.hooksPath` is one absolute path
-  in the shared Git config, so every worktree runs this checkout's hooks. A
-  branch that lacks `scripts/in-devenv.sh` or `scripts/require-clean-tree.sh`
-  prints a notice and skips the hook instead of failing.
+- **Multi-ref pushes:** pre-push tests `HEAD`'s checkout, not each pushed ref.
+- **Worktrees and older branches:** `core.hooksPath` is one absolute path in
+  the shared Git config, so every worktree runs this checkout's hooks. A branch
+  without `scripts/hook.sh` prints a notice and skips them.
 - **Not checked by any hook:** Python (including `scripts/*.py` formatting),
   Markdown, JSON outside a project, and YAML (oxfmt ignores it). Only the
   `scripts` shell and test Checks and each project's own Checks run.

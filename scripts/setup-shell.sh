@@ -17,6 +17,3 @@ if [[ ! -f .codegraph/codegraph.db ]]; then
   CODEGRAPH_FORCE_WATCH=1 CODEGRAPH_NO_WATCH=0 CODEGRAPH_TELEMETRY=0 \
     CODEGRAPH_NO_UPDATE_CHECK=1 CODEGRAPH_DIR=.codegraph "$cli" init --yes .
 fi
-
-# Install the Git hooks so a fresh checkout is gated before its first Moon task.
-moon sync vcs-hooks >/dev/null

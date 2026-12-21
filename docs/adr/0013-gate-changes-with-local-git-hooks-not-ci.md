@@ -14,6 +14,6 @@ Moon's pre-commit and pre-push hooks run the `format`, `lint` and `test` Checks,
 
 ## Consequences
 
-- `--no-verify`, a checkout that never entered `devenv shell`, or a branch that predates the hooks bypasses every Check. Commits from a plain shell are still checked, because the hooks enter devenv themselves.
+- `--no-verify`, a checkout that never entered `devenv shell`, or a branch that predates the hooks bypasses every Check. Commits from a plain shell are still checked: `scripts/hook.sh` enters devenv itself.
 - Nothing verifies the repository on a clean machine or on macOS.
 - Reintroducing CI means restoring the removed workflow and its helper scripts from Git history.

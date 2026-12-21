@@ -35,6 +35,7 @@
   enterShell = ''
     if [[ $- == *i* && -z "''${CI:-}" ]]; then
       bash "$DEVENV_ROOT/scripts/setup-shell.sh"
+      bash "$DEVENV_ROOT/scripts/install-hooks.sh"
     fi
   '';
 }

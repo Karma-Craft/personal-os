@@ -13,9 +13,9 @@ vcs:
   defaultBranch: main
   sync: true
   hooks:
+    # What each hook does lives in scripts/hook.sh. The only logic here skips a
+    # branch that predates it (a worktree on an older branch shares this path).
     pre-commit:
-      - '[ -f scripts/in-devenv.sh ] || { echo "hooks: scripts/in-devenv.sh is missing (this branch predates the hooks); skipping." >&2; exit 0; }; bash scripts/in-devenv.sh moon run :format --affected=local --status=staged --cache off'
+      - '[ -f scripts/hook.sh ] || { echo "hooks: scripts/hook.sh missing, skipping." >&2; exit 0; }; exec bash scripts/hook.sh pre-commit'
     pre-push:
-      # The Checks read the working tree, so refuse to push from a dirty one.
-      - '[ -f scripts/require-clean-tree.sh ] || { echo "hooks: scripts/require-clean-tree.sh is missing (this branch predates the hooks); skipping." >&2; exit 0; }; bash scripts/require-clean-tree.sh'
-      - '[ -f scripts/in-devenv.sh ] || { echo "hooks: scripts/in-devenv.sh is missing (this branch predates the hooks); skipping." >&2; exit 0; }; bash scripts/in-devenv.sh moon run :format :lint :test'
+      - '[ -f scripts/hook.sh ] || { echo "hooks: scripts/hook.sh missing, skipping." >&2; exit 0; }; exec bash scripts/hook.sh pre-push'
