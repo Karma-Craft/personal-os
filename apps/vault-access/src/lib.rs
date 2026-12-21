@@ -1,6 +1,11 @@
 //! Lexical validation only. This is not a filesystem containment boundary.
 //! Symlinks, hard links, and races require a separate safe access design.
 
+/// The longest accepted path, in bytes.
+pub const MAX_PATH_BYTES: usize = 1024;
+/// The most `/`-separated components an accepted path may have.
+pub const MAX_SEGMENTS: usize = 64;
+
 /// The reason a slash-separated vault-relative path was rejected.
 #[derive(Debug, PartialEq, Eq)]
 pub enum PathError {
@@ -15,7 +20,7 @@ pub enum PathError {
 ///
 /// Success does not authorize a vault read or guarantee containment.
 pub fn validate_path(path: &str) -> Result<(), PathError> {
-    if path.len() > 1024 {
+    if path.len() > MAX_PATH_BYTES {
         return Err(PathError::TooLong);
     }
     if path.contains('\0') {
@@ -26,7 +31,7 @@ pub fn validate_path(path: &str) -> Result<(), PathError> {
     let mut count = 0;
     for component in path.split('/') {
         count += 1;
-        if count > 64 {
+        if count > MAX_SEGMENTS {
             return Err(PathError::TooManySegments);
         }
         if component.is_empty() || component == "." {

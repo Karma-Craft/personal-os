@@ -1,4 +1,4 @@
-use vault_access::{validate_path, PathError};
+use vault_access::{validate_path, PathError, MAX_PATH_BYTES, MAX_SEGMENTS};
 
 #[cfg(unix)]
 #[test]
@@ -61,12 +61,19 @@ fn rejects_traversal_hidden_and_invalid_components() {
 
 #[test]
 fn enforces_byte_and_segment_limits() {
-    assert_eq!(validate_path(&"a".repeat(1024)), Ok(()));
-    assert_eq!(validate_path(&"a".repeat(1025)), Err(PathError::TooLong));
-    assert_eq!(validate_path(&"é".repeat(513)), Err(PathError::TooLong));
-    assert_eq!(validate_path(&vec!["a"; 64].join("/")), Ok(()));
+    assert_eq!(validate_path(&"a".repeat(MAX_PATH_BYTES)), Ok(()));
     assert_eq!(
-        validate_path(&vec!["a"; 65].join("/")),
+        validate_path(&"a".repeat(MAX_PATH_BYTES + 1)),
+        Err(PathError::TooLong)
+    );
+    // Two-byte characters count by bytes, not characters.
+    assert_eq!(
+        validate_path(&"é".repeat(MAX_PATH_BYTES / 2 + 1)),
+        Err(PathError::TooLong)
+    );
+    assert_eq!(validate_path(&vec!["a"; MAX_SEGMENTS].join("/")), Ok(()));
+    assert_eq!(
+        validate_path(&vec!["a"; MAX_SEGMENTS + 1].join("/")),
         Err(PathError::TooManySegments)
     );
 }
