@@ -169,7 +169,7 @@ From the repo root, inside `devenv shell`:
 moon run :format :lint :test
 ```
 
-This is what the pre-push hook and CI run. Moon installs the Bun workspace
+This is what the pre-push hook runs. Moon installs the Bun workspace
 first, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first (the shared wrapper is checked by the `scripts` project).
 The tests run the program against Pulumi mocks with the committed `dev`
 config, so they need no AWS credentials, state or passphrase; see

@@ -59,42 +59,34 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
 ## Local verification hooks
 
-Hooks are optional. Before installing, record any existing hook path and scope:
+Moon installs the hooks automatically (`vcs.sync: true` in `.moon/workspace.yml`)
+the first time you run a Moon task in a checkout, and sets `core.hooksPath` to
+the checkout's `.moon/hooks` directory. They are the repository's only gate:
+there is no CI. Record any existing hook path before the first run, and do not
+install over custom or legacy file hooks without first migrating them:
 
 ```sh
 git config --show-origin --show-scope --get-all core.hooksPath
 git rev-parse --git-path hooks
 ```
 
-Moon sets `core.hooksPath` to the checkout's `.moon/hooks` directory. Do not
-install over custom or legacy file hooks without first migrating them. If you
-enabled the old Git config hooks, remove the `hook.personal-os-verify-commit`
-and `hook.personal-os-verify-push` sections from the config where you added them
-before opting in.
-
-From the repository root, enter the locked `devenv shell` and opt in explicitly:
-
-```sh
-moon sync vcs-hooks
-```
-
-Commit and push from that shell so Git can find the pinned Moon and project
-tools. Re-run the sync command when the hook definitions change.
+Commit and push from the devenv shell so Git can find the pinned Moon and
+project tools. Run `moon sync vcs-hooks` after changing the hook definitions.
 
 - **Pre-commit:** Moon uses staged paths to select affected `format` tasks.
   Those tasks read the working tree, not the staged contents.
 - **Pre-push:** Moon runs `format`, `lint`, and `test` tasks in the current
   checkout. It does not check the exact pushed commit or verify each ref in a
   multi-ref push.
-- **CI:** One Moon matrix job on Ubuntu and macOS runs
-  `moon run :format :lint :test --affected` for every project, and the
-  separate changed-path Check applies the 30-path PR limit. The local hooks do
-  not enforce that limit.
+- **Skipping:** `--no-verify`, a commit made outside the devenv shell, or a
+  checkout where no Moon task has run yet skips the hooks. Run
+  `moon run :format :lint :test` by hand before merging in those cases.
 
-To opt out, run `moon sync vcs-hooks --clean` while Git still points at Moon's
-hooks. This removes the generated files and unsets the hook path Moon configured;
-it does not restore a setting Moon overwrote. Check the effective path again and
-restore the prior setting in its original scope if needed.
+To opt out, set `vcs.sync: false` and run `moon sync vcs-hooks --clean` while Git
+still points at Moon's hooks. This removes the generated files and unsets the
+hook path Moon configured; it does not restore a setting Moon overwrote. Check
+the effective path again and restore the prior setting in its original scope if
+needed.
 
 These hooks are a convenience, not a sandbox or proof of what was committed
 or pushed. Run them only on code you trust; the tasks run with your permissions.

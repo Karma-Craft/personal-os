@@ -20,19 +20,9 @@
     # plugin that package.json pins instead.
     pkgs.pulumi
     pkgs.pulumiPackages.pulumi-nodejs
-    # Run .github/workflows/ci.yml locally (`moon run scripts:act`). act
-    # needs a Docker engine: a Colima VM, which requires the Docker CLI.
-    pkgs.act
-    pkgs.colima
-    pkgs.docker-client
   ];
 
   profiles = {
-    # The changed-path check does not need the workspace's project tools.
-    ci.module.packages = lib.mkForce [
-      pkgs.git
-      pkgs.python3
-    ];
     reports.module = ./scripts/reports.nix;
     matt-skills.module.env.MATT_SKILLS_SOURCE = toString inputs.matt-skills;
   };

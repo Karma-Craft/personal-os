@@ -1,15 +1,14 @@
 $schema: 'https://moonrepo.dev/schemas/tasks.json'
 
-# CI runs only affected projects (`moon run --affected`), and a project is
+# Moon runs only affected projects (`moon run --affected`), and a project is
 # affected only by its own files and these inputs. List every repo-root file
 # a Check reads here, or a change to it skips the Checks it can break.
 implicitInputs:
-  # The shared toolchain and CI itself.
+  # The shared toolchain.
   - '/devenv.nix'
   - '/devenv.lock'
   - '/devenv.yaml'
   - '/.moon/**/*.yml'
-  - '/.github/workflows/ci.yml'
   # Shared Check config: oxfmt reads the root config and .gitignore.
   - '/.oxfmtrc.json'
   - '/.gitignore'

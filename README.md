@@ -41,7 +41,7 @@ oxlint, oxfmt, TypeScript, Vitest); `bun.lock` locks them all. Moon installs
 the workspace before JS tasks run.
 
 See [optional Git hooks](docs/README.md#local-verification-hooks) for local
-Checks before commits and pushes. No hooks are installed by default.
+Checks before commits and pushes. Moon installs them automatically.
 
 ### CodeGraph
 
@@ -49,7 +49,7 @@ The first interactive `devenv shell` in a checkout runs `scripts/setup-shell.sh`
 It runs `bun install` if the pinned CLI is missing or out of date, then
 indexes the checkout if it has no `.codegraph/codegraph.db`. Setup installs
 no Git hooks or editor integrations. Later entries reuse the local binary
-and index; CI and noninteractive shells skip setup. After edits, refresh
+and index; noninteractive shells skip setup. After edits, refresh
 the index explicitly, then query a symbol by name:
 
 ```sh
@@ -65,30 +65,6 @@ the interactive shell has completed setup. Open
 `/mcps`, select `codegraph`, and connect. The project configuration runs
 the pinned binary from this checkout; no global setup is needed. Use
 `/mcps` to disconnect when finished.
-
-### Run CI locally
-
-Run `.github/workflows/ci.yml` in containers with
-[act](https://github.com/nektos/act), from the devenv shell:
-
-```sh
-moon run scripts:act                       # every job
-moon run scripts:act -- -j changed-paths   # one job; -l lists them
-```
-
-It runs the committed `HEAD` as a pull request against the branch's
-upstream (else `origin/main`); for a stacked branch, set its parent with
-`git branch -u <parent>`. The first run starts a
-[Colima](https://github.com/abiosoft/colima) VM and pulls a 2.3 GB runner
-image; each job then installs Nix and devenv from scratch, so `changed-paths`
-takes about 2 minutes and `discovery` about 11. The VM keeps running; stop it
-with `colima stop --profile personal-os-act`, or free its disk with
-`colima delete --profile personal-os-act`.
-
-act can't run macOS, so `checks` runs only its Ubuntu leg, natively on arm64
-on Apple silicon rather than GitHub's amd64. If act hits GitHub's rate limit
-fetching actions, add `-- -s GITHUB_TOKEN` with
-`GITHUB_TOKEN="$(gh auth token)"` set.
 
 ## Add a project
 
