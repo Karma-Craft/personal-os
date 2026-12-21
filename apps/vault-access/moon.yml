@@ -11,7 +11,6 @@ tasks:
     command: 'cargo fmt --all'
     options:
       cache: false
-      runInCI: false
   lint:
     command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
     deps:
@@ -31,5 +30,4 @@ tasks:
     command: 'devenv --profile reports shell -- bash scripts/mutate.sh'
     options:
       cache: false
-      runInCI: false
       outputStyle: 'stream'

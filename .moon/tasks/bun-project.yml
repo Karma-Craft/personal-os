@@ -1,0 +1,28 @@
+$schema: 'https://moonrepo.dev/schemas/tasks.json'
+
+# The Check surface for Bun workspace projects (tag `bun`). Each project's
+# package.json defines the scripts; a project's moon.yml adds only what
+# differs (extra lint deps, test inputs). Moon's Bun toolchain
+# (.moon/toolchains.yml) installs the root workspace before these run.
+inheritedBy:
+  tag: 'bun'
+
+tasks:
+  format:
+    command: 'bun run format'
+  # Rewrites files, so no hook runs it; `format` checks the result.
+  format-fix:
+    command: 'bun run format:fix'
+    options:
+      cache: false
+  # Lint depends on typecheck, so `moon run :format :lint :test` covers types.
+  lint:
+    command: 'bun run lint'
+    deps:
+      - 'typecheck'
+  typecheck:
+    command: 'bun run typecheck'
+  test:
+    command: 'bun run test'
+    options:
+      cache: false
