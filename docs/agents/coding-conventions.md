@@ -18,7 +18,7 @@ parameter properties) and use `import type` for type-only imports. The
 ## Every convention needs an automated check
 
 Add a coding convention only if an automated check can enforce it, preferably
-an oxlint rule. A compiler option or CI check is acceptable when oxlint can't
+an oxlint rule. A compiler option or Git hook check is acceptable when oxlint can't
 express it. A check that runs automatically costs nothing to follow: it flags
 the problem before review. A convention that only lives in a doc must be
 remembered by every author and caught by every reviewer, and it drifts as

@@ -40,7 +40,7 @@ workspaces for the JS projects and pins shared development tools (CodeGraph,
 oxlint, oxfmt, TypeScript, Vitest); `bun.lock` locks them all. Moon installs
 the workspace before JS tasks run.
 
-See [optional Git hooks](docs/README.md#local-verification-hooks) for local
+See [Git hooks](docs/README.md#local-verification-hooks) for local
 Checks before commits and pushes. Moon installs them automatically.
 
 ### CodeGraph

@@ -46,4 +46,4 @@ Coordinate in this primary session: $ARGUMENTS
    assessment, or a blocked, failed, or unavailable role or Check makes the
    result INCOMPLETE. Escalate uncertainty and product decisions to the owner.
    Carry documentation impact into any PR draft. Human approval and
-   deterministic CI remain independent. Do not push or merge.
+   the Git hooks remain independent. Do not push or merge.
