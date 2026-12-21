@@ -18,3 +18,12 @@ tasks:
     command: 'cargo test --frozen'
     options:
       cache: false
+  # Advisory mutation testing: Mutator makes small changes to src/lib.rs and
+  # checks that the tests notice. It needs the `reports` devenv profile and
+  # minutes of runtime, so it never runs in a hook. See docs/advisory-checks.md.
+  mutate:
+    command: 'devenv --profile reports shell -- bash scripts/mutate.sh'
+    options:
+      cache: false
+      runInCI: false
+      outputStyle: 'stream'

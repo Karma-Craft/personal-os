@@ -122,6 +122,10 @@ mutator --use-existing-coverage --max-workers 1 \
   --test-command 'cargo test --offline --locked' src/lib.rs
 ```
 
+`moon run vault-access:mutate` wraps the Mutator step: it runs in the `reports`
+profile on a throwaway copy of the crate, regenerates LCOV, treats exit `3` as
+a finding, and copies the report to `apps/vault-access/target/mutation/`.
+
 Inspect `.metrics` in the disposable checkout, then discard the checkout.
 Mutator exit `3` means a survivor; exit `2` signals a baseline or worker
 failure. A killed mutant may have failed to compile rather than failed an
