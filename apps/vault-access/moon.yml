@@ -14,6 +14,12 @@ tasks:
       runInCI: false
   lint:
     command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
+    deps:
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/mutate.sh'
+    inputs:
+      - 'scripts/mutate.sh'
   test:
     command: 'cargo test --frozen'
     options:

@@ -12,8 +12,10 @@ cp -R "$here/Cargo.toml" "$here/Cargo.lock" "$here/src" "$here/tests" "$run/"
 cd "$run"
 
 # Mutator needs fresh coverage so it only mutates code the tests actually run.
+llvm_cov="$(command -v llvm-cov)" || { echo "llvm-cov not found; run through moon (reports profile)" >&2; exit 1; }
+llvm_profdata="$(command -v llvm-profdata)" || { echo "llvm-profdata not found" >&2; exit 1; }
 mkdir -p target/coverage/rust
-LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)" \
+LLVM_COV="$llvm_cov" LLVM_PROFDATA="$llvm_profdata" \
   cargo llvm-cov --offline --locked --lcov --output-path target/coverage/rust/lcov.info
 
 # Exit 3 means a mutant survived: a finding to read, not a failed Check.
@@ -26,7 +28,7 @@ case "$status" in
 esac
 
 report=.metrics/mutate/vault_access.edn
-test -s "$report"
+[ -s "$report" ] || { echo "Mutator wrote no report at $report" >&2; exit 1; }
 mkdir -p "$here/target/mutation"
 cp "$report" "$here/target/mutation/"
 echo "Report: apps/vault-access/target/mutation/vault_access.edn"

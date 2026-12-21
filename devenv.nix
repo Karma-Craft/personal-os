@@ -1,4 +1,4 @@
-{ inputs, lib, pkgs, ... }:
+{ inputs, pkgs, ... }:
 {
   packages = [
     pkgs.moon
@@ -9,6 +9,8 @@
     pkgs.rtk
     # Lints the repo's shell scripts.
     pkgs.shellcheck
+    # Runs the repo's Python tooling tests (scripts:test).
+    pkgs.python3
     # Backs up the Obsidian vault (infra/obsidian-backup); its tests need it.
     pkgs.restic
     pkgs.rustc
