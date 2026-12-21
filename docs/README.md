@@ -79,6 +79,15 @@ project tools. Run `moon sync vcs-hooks` after changing the hook definitions.
   checkout, after `scripts/require-clean-tree.sh` refuses a dirty tree, so the
   Checks see the committed files. It still tests `HEAD`'s checkout, not the
   exact commit of each ref in a multi-ref push.
+- **Outside the devenv shell:** the hooks call `scripts/in-devenv.sh`, which
+  enters `devenv shell` when `moon` is not on PATH. The first interactive
+  `devenv shell` in a checkout installs the hooks.
+- **Not checked by any hook:** Python (including `scripts/*.py` formatting),
+  Markdown, JSON outside a project, and YAML (oxfmt ignores it). Only the
+  `scripts` shell and test Checks and each project's own Checks run.
+- **Exit 127 (`oxfmt: command not found`):** an empty `node_modules` left by a
+  partial install stops Moon from reinstalling. Run `rm -rf node_modules` and
+  retry.
 - **Skipping:** `--no-verify`, a commit made outside the devenv shell, or a
   checkout where no Moon task has run yet skips the hooks. Run
   `moon run :format :lint :test` by hand before merging in those cases.
