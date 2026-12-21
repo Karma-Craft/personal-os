@@ -59,19 +59,21 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
 ## Local verification hooks
 
-Moon installs the hooks automatically (`vcs.sync: true` in `.moon/workspace.yml`)
-the first time you run a Moon task in a checkout, and sets `core.hooksPath` to
-the checkout's `.moon/hooks` directory. They are the repository's only gate:
-there is no CI. Record any existing hook path before the first run, and do not
-install over custom or legacy file hooks without first migrating them:
+The first interactive `devenv shell` in a checkout installs the hooks
+(`scripts/setup-shell.sh` runs `moon sync vcs-hooks`), and `vcs.sync: true` in
+`.moon/workspace.yml` refreshes them on every Moon task. Moon sets
+`core.hooksPath` to the checkout's `.moon/hooks` directory. They are the
+repository's only gate: there is no CI. Record any existing hook path before
+you first enter the shell, and do not install over custom or legacy file hooks
+without first migrating them:
 
 ```sh
 git config --show-origin --show-scope --get-all core.hooksPath
 git rev-parse --git-path hooks
 ```
 
-Commit and push from the devenv shell so Git can find the pinned Moon and
-project tools. Run `moon sync vcs-hooks` after changing the hook definitions.
+Run `moon sync vcs-hooks` after changing the hook definitions. Moon does not
+overwrite an existing generated hook: delete `.moon/hooks/*` first, then sync.
 
 - **Pre-commit:** Moon uses staged paths to select affected `format` tasks.
   Those tasks read the working tree, not the staged contents.
@@ -80,16 +82,20 @@ project tools. Run `moon sync vcs-hooks` after changing the hook definitions.
   Checks see the committed files. It still tests `HEAD`'s checkout, not the
   exact commit of each ref in a multi-ref push.
 - **Outside the devenv shell:** the hooks call `scripts/in-devenv.sh`, which
-  enters `devenv shell` when `moon` is not on PATH. The first interactive
-  `devenv shell` in a checkout installs the hooks.
+  enters `devenv shell` unless `DEVENV_ROOT` is set, so commits from an IDE or a
+  plain shell are still checked.
+- **Other worktrees and older branches:** `core.hooksPath` is one absolute path
+  in the shared Git config, so every worktree runs this checkout's hooks. A
+  branch that lacks `scripts/in-devenv.sh` or `scripts/require-clean-tree.sh`
+  prints a notice and skips the hook instead of failing.
 - **Not checked by any hook:** Python (including `scripts/*.py` formatting),
   Markdown, JSON outside a project, and YAML (oxfmt ignores it). Only the
   `scripts` shell and test Checks and each project's own Checks run.
 - **Exit 127 (`oxfmt: command not found`):** an empty `node_modules` left by a
   partial install stops Moon from reinstalling. Run `rm -rf node_modules` and
   retry.
-- **Skipping:** `--no-verify`, a commit made outside the devenv shell, or a
-  checkout where no Moon task has run yet skips the hooks. Run
+- **Skipping:** `--no-verify`, a checkout where no `devenv shell` has been
+  entered yet, or a branch that predates the hooks skips them. Run
   `moon run :format :lint :test` by hand before merging in those cases.
 
 To opt out, set `vcs.sync: false` and run `moon sync vcs-hooks --clean` while Git

@@ -60,8 +60,8 @@ This project is a Bun workspace of the repo root. Moon runs
 directly, `scripts/pulumi` runs the same install before calling Pulumi; under
 Moon it skips it.
 
-The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and never
-run in CI. They target the `dev` stack unless `STACK` is set, and pass
+The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and no
+hook runs them. They target the `dev` stack unless `STACK` is set, and pass
 arguments after `--` through to Pulumi:
 
 ```sh

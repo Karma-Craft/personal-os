@@ -7,7 +7,7 @@ the parser bundle and the Crapper module that Mutator imports. The packages
 remove Crapper and Dryer's runtime parser download and skip the upstream
 virtualenv installers. Bootstrap may need network access; the fixture Checks
 then run without dependency installs, downloads, models, or live services.
-They are advisory, not CI gates. The default devenv shell does not include
+They are advisory, not gates. The default devenv shell does not include
 the report tools or fixture runtime. The pinned parser bundle does not
 support Intel macOS (`x86_64-darwin`).
 

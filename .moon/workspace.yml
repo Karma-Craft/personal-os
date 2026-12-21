@@ -1,4 +1,5 @@
-# The hooks use `moon sync vcs-hooks`, which Moon 2.6 provides.
+# Floor, not a pin: the hooks use `moon sync vcs-hooks`, which Moon 2.6 provides.
+# devenv.lock pins the exact Moon.
 versionConstraint: '>=2.6.0'
 
 projects:
@@ -13,8 +14,8 @@ vcs:
   sync: true
   hooks:
     pre-commit:
-      - 'bash scripts/in-devenv.sh moon run :format --affected=local --status=staged --cache off'
+      - '[ -f scripts/in-devenv.sh ] || { echo "hooks: scripts/in-devenv.sh is missing (this branch predates the hooks); skipping." >&2; exit 0; }; bash scripts/in-devenv.sh moon run :format --affected=local --status=staged --cache off'
     pre-push:
       # The Checks read the working tree, so refuse to push from a dirty one.
-      - 'bash scripts/require-clean-tree.sh'
-      - 'bash scripts/in-devenv.sh moon run :format :lint :test'
+      - '[ -f scripts/require-clean-tree.sh ] || { echo "hooks: scripts/require-clean-tree.sh is missing (this branch predates the hooks); skipping." >&2; exit 0; }; bash scripts/require-clean-tree.sh'
+      - '[ -f scripts/in-devenv.sh ] || { echo "hooks: scripts/in-devenv.sh is missing (this branch predates the hooks); skipping." >&2; exit 0; }; bash scripts/in-devenv.sh moon run :format :lint :test'

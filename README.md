@@ -47,8 +47,8 @@ Checks before commits and pushes. Moon installs them automatically.
 
 The first interactive `devenv shell` in a checkout runs `scripts/setup-shell.sh`.
 It runs `bun install` if the pinned CLI is missing or out of date, then
-indexes the checkout if it has no `.codegraph/codegraph.db`. Setup installs
-no Git hooks or editor integrations. Later entries reuse the local binary
+indexes the checkout if it has no `.codegraph/codegraph.db`. Setup also installs
+the Git hooks (`moon sync vcs-hooks`) but no editor integrations. Later entries reuse the local binary
 and index; noninteractive shells skip setup. After edits, refresh
 the index explicitly, then query a symbol by name:
 
