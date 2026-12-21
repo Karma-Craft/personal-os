@@ -18,9 +18,11 @@ pub fn validate_path(path: &str) -> Result<(), PathError> {
     if path.len() > 1024 {
         return Err(PathError::TooLong);
     }
-    if path.is_empty() || path.starts_with('/') || path.contains('\0') {
+    if path.contains('\0') {
         return Err(PathError::Invalid);
     }
+    // An empty path or a leading '/' yields an empty first component, which the
+    // loop below rejects as Invalid, so neither needs its own check.
     let mut count = 0;
     for component in path.split('/') {
         count += 1;
