@@ -1,3 +1,6 @@
+# The hooks use `moon sync vcs-hooks`, which Moon 2.6 provides.
+versionConstraint: '>=2.6.0'
+
 projects:
   - 'apps/**/moon.yml'
   - 'libs/**/moon.yml'

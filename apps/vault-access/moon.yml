@@ -6,7 +6,7 @@ project:
 tasks:
   format:
     command: 'cargo fmt --all -- --check'
-  # Rewrites files, so it never runs in CI; `format` checks the result.
+  # Rewrites files, so no hook runs it; `format` checks the result.
   format-fix:
     command: 'cargo fmt --all'
     options:

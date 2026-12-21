@@ -8,7 +8,7 @@ project:
 tasks:
   format:
     command: 'bun run format'
-  # Rewrites files, so it never runs in CI; `format` checks the result.
+  # Rewrites files, so no hook runs it; `format` checks the result.
   format-fix:
     command: 'bun run format:fix'
     options:
