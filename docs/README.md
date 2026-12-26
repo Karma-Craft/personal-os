@@ -76,10 +76,12 @@ What each hook runs is defined in [`scripts/hook.sh`](../scripts/hook.sh); the
 Moon wiring is in `.moon/workspace.yml`. Read those for behavior. Caveats the
 scripts can't state:
 
-- **Partially staged files:** pre-commit uses staged paths to pick the
-  affected `format` tasks, but those tasks read the working tree, not the
-  staged contents. A partially staged file can pass while its staged version
-  is unformatted.
+- **Working tree, not staged contents:** pre-commit picks the affected
+  `format` tasks from staged and modified paths (modified covers
+  `git commit -a`, whose temporary index Moon does not see), and those tasks
+  read the working tree. A partially staged file can pass while its staged
+  version is unformatted, and an unrelated unformatted edit in the same
+  project blocks the commit.
 - **Clean tree on push:** pre-push refuses to run while the working tree has
   uncommitted or untracked changes. The Checks read the working tree, but Git
   pushes commits, so stray edits could make a broken commit pass.

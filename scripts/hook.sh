@@ -4,13 +4,6 @@
 set -euo pipefail
 hook="${1:?usage: hook.sh pre-commit|pre-push}"
 
-# Git exports repo-local variables such as GIT_DIR to hooks (always in a linked
-# worktree). Checks that create their own throwaway repos would inherit them
-# and act on this repo instead, so drop them; Git rediscovers the repo from the
-# working directory.
-# shellcheck disable=SC2046 # one variable name per word is intended
-unset $(git rev-parse --local-env-vars)
-
 # Run a command inside the devenv toolchain: directly when already in
 # `devenv shell` (DEVENV_ROOT is set), otherwise by entering devenv for it.
 # A bare `moon` on PATH is not enough: the Checks also need cargo, oxfmt, bun
@@ -40,8 +33,18 @@ require_clean_tree() {
 }
 
 case "$hook" in
-  pre-commit) in_devenv moon run :format --affected=local --status=staged --cache off ;;
+  pre-commit)
+    # Staged and modified: `git commit -a` and `git commit <paths>` stage into a
+    # temporary index that Moon's staged status does not see.
+    in_devenv moon run :format --affected=local --status=staged --status=modified --cache off
+    ;;
   pre-push)
+    # Git exports repo-local variables such as GIT_DIR to hooks (always in a
+    # linked worktree). The tests create throwaway repos and would act on this
+    # one instead, so drop them; Git rediscovers the repo from the working
+    # directory. Not in pre-commit: it needs GIT_INDEX_FILE for `commit -a`.
+    # shellcheck disable=SC2046 # one variable name per word is intended
+    unset $(git rev-parse --local-env-vars)
     require_clean_tree
     in_devenv moon run :format :lint :test
     ;;
