@@ -4,6 +4,13 @@
 set -euo pipefail
 hook="${1:?usage: hook.sh pre-commit|pre-push}"
 
+# Git exports repo-local variables such as GIT_DIR to hooks (always in a linked
+# worktree). Checks that create their own throwaway repos would inherit them
+# and act on this repo instead, so drop them; Git rediscovers the repo from the
+# working directory.
+# shellcheck disable=SC2046 # one variable name per word is intended
+unset $(git rev-parse --local-env-vars)
+
 # Run a command inside the devenv toolchain: directly when already in
 # `devenv shell` (DEVENV_ROOT is set), otherwise by entering devenv for it.
 # A bare `moon` on PATH is not enough: the Checks also need cargo, oxfmt, bun
