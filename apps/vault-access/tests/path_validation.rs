@@ -59,6 +59,13 @@ fn rejects_traversal_hidden_and_invalid_components() {
     }
 }
 
+// The other limit tests derive from these constants, so pin the contract here.
+#[test]
+fn path_limits_are_1024_bytes_and_64_segments() {
+    assert_eq!(MAX_PATH_BYTES, 1024);
+    assert_eq!(MAX_SEGMENTS, 64);
+}
+
 #[test]
 fn enforces_byte_and_segment_limits() {
     assert_eq!(validate_path(&"a".repeat(MAX_PATH_BYTES)), Ok(()));
