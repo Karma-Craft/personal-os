@@ -61,7 +61,8 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
 The first interactive `devenv shell` in a checkout installs the hooks
 (`scripts/install-hooks.sh`), and `vcs.sync: true` in `.moon/workspace.yml`
-refreshes them on every Moon task. Moon sets `core.hooksPath` to the checkout's
+makes every Moon task install or refresh them, including after a hook command
+changes. A fresh clone has no hooks until one of those runs. Moon sets `core.hooksPath` to the checkout's
 `.moon/hooks` directory. They are the repository's only gate: there is no CI.
 Record any existing hook path before you first enter the shell, and do not
 install over custom or legacy file hooks without first migrating them:
@@ -75,6 +76,16 @@ What each hook runs is defined in [`scripts/hook.sh`](../scripts/hook.sh); the
 Moon wiring is in `.moon/workspace.yml`. Read those for behavior. Caveats the
 scripts can't state:
 
+- **Partially staged files:** pre-commit uses staged paths to pick the
+  affected `format` tasks, but those tasks read the working tree, not the
+  staged contents. A partially staged file can pass while its staged version
+  is unformatted.
+- **Clean tree on push:** pre-push refuses to run while the working tree has
+  uncommitted or untracked changes. The Checks read the working tree, but Git
+  pushes commits, so stray edits could make a broken commit pass.
+- **Caching on push:** `format` and `lint` reuse Moon's cache when their
+  inputs are unchanged. Every `test` task sets `cache: false`, so tests rerun
+  on every push.
 - **Multi-ref pushes:** pre-push tests `HEAD`'s checkout, not each pushed ref.
 - **Worktrees and older branches:** `core.hooksPath` is one absolute path in
   the shared Git config, so every worktree runs this checkout's hooks. A branch
@@ -85,8 +96,8 @@ scripts can't state:
 - **Exit 127 (`oxfmt: command not found`):** an empty `node_modules` left by a
   partial install stops Moon from reinstalling. Run `rm -rf node_modules` and
   retry.
-- **Skipping:** `--no-verify`, a checkout where no `devenv shell` has been
-  entered yet, or a branch that predates the hooks skips them. Run
+- **Skipping:** `--no-verify`, a checkout that has not yet run a Moon task or
+  entered an interactive `devenv shell`, or a branch that predates the hooks skips them. Run
   `moon run :format :lint :test` by hand before merging in those cases.
 
 To opt out, set `vcs.sync: false` and run `moon sync vcs-hooks --clean` while Git

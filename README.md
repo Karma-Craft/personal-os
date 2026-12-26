@@ -41,14 +41,16 @@ oxlint, oxfmt, TypeScript, Vitest); `bun.lock` locks them all. Moon installs
 the workspace before JS tasks run.
 
 See [Git hooks](docs/README.md#local-verification-hooks) for local
-Checks before commits and pushes. Moon installs them automatically.
+Checks before commits and pushes. The first interactive `devenv shell` or Moon
+task installs them.
 
 ### CodeGraph
 
 The first interactive `devenv shell` in a checkout runs `scripts/setup-shell.sh`.
 It runs `bun install` if the pinned CLI is missing or out of date, then
-indexes the checkout if it has no `.codegraph/codegraph.db`. Setup also installs
-the Git hooks (`moon sync vcs-hooks`) but no editor integrations. Later entries reuse the local binary
+indexes the checkout if it has no `.codegraph/codegraph.db`. The same
+first entry installs the Git hooks (`scripts/install-hooks.sh`) but no editor
+integrations. Later entries reuse the local binary
 and index; noninteractive shells skip setup. After edits, refresh
 the index explicitly, then query a symbol by name:
 

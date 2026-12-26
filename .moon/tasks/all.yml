@@ -1,8 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/tasks.json'
 
-# Moon runs only affected projects (`moon run --affected`), and a project is
-# affected only by its own files and these inputs. List every repo-root file
-# a Check reads here, or a change to it skips the Checks it can break.
+# The pre-commit hook runs only affected projects (`--affected`), and a project
+# is affected only by its own files and these inputs. These inputs also key
+# Moon's cache. List every repo-root file a Check reads here, or a change to it
+# skips the Checks it can break.
 implicitInputs:
   # The shared toolchain.
   - '/devenv.nix'
