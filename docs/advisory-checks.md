@@ -111,20 +111,17 @@ allowlist or hash inputs, reject symlinks, clear the environment, filter or
 validate LCOV records, or check advisory tool outputs. Do not commit reports.
 
 Crapper, Dryer, and Mutator are optional, not part of the coverage Check.
-To investigate `src/lib.rs`, run any of these separately from
-`apps/vault-access` inside the same reports profile, after generating fresh
-LCOV for tools that consume it:
+For mutation testing, run `moon run vault-access:mutate`;
+[`apps/vault-access/scripts/mutate.sh`](../apps/vault-access/scripts/mutate.sh)
+is the procedure. It works on a throwaway copy of the crate and copies the
+report to `apps/vault-access/target/mutation/`. To investigate `src/lib.rs`
+with the other two tools, run them from `apps/vault-access` inside the same
+reports profile, after generating fresh LCOV for Crapper:
 
 ```sh
 crapper --use-existing-coverage src/lib.rs
 dryer src/lib.rs
-mutator --use-existing-coverage --max-workers 1 \
-  --test-command 'cargo test --offline --locked' src/lib.rs
 ```
-
-`moon run vault-access:mutate` wraps the Mutator step: it runs in the `reports`
-profile on a throwaway copy of the crate, regenerates LCOV, treats exit `3` as
-a finding, and copies the report to `apps/vault-access/target/mutation/`.
 
 Inspect `.metrics` in the disposable checkout, then discard the checkout.
 Mutator exit `3` means a survivor; exit `2` signals a baseline or worker
