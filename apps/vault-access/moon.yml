@@ -6,15 +6,28 @@ project:
 tasks:
   format:
     command: 'cargo fmt --all -- --check'
-  # Rewrites files, so it never runs in CI; `format` checks the result.
+  # Rewrites files, so no hook runs it; `format` checks the result.
   format-fix:
     command: 'cargo fmt --all'
     options:
       cache: false
-      runInCI: false
   lint:
     command: 'cargo clippy --offline --locked --all-targets -- -D warnings'
+    deps:
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/mutate.sh'
+    inputs:
+      - 'scripts/mutate.sh'
   test:
     command: 'cargo test --frozen'
     options:
       cache: false
+  # Advisory mutation testing: Mutator makes small changes to src/lib.rs and
+  # checks that the tests notice. It needs the `reports` devenv profile and
+  # minutes of runtime, so it never runs in a hook. See docs/advisory-checks.md.
+  mutate:
+    command: 'devenv --profile reports shell -- bash scripts/mutate.sh'
+    options:
+      cache: false
+      outputStyle: 'stream'

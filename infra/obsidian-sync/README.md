@@ -60,8 +60,8 @@ This project is a Bun workspace of the repo root. Moon runs
 directly, `scripts/pulumi` runs the same install before calling Pulumi; under
 Moon it skips it.
 
-The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and never
-run in CI. They target the `dev` stack unless `STACK` is set, and pass
+The cloud tasks (`preview`, `up`, `outputs`) call `scripts/pulumi` and no
+hook runs them. They target the `dev` stack unless `STACK` is set, and pass
 arguments after `--` through to Pulumi:
 
 ```sh
@@ -169,7 +169,7 @@ From the repo root, inside `devenv shell`:
 moon run :format :lint :test
 ```
 
-This is what the pre-push hook and CI run. Moon installs the Bun workspace
+This is what the pre-push hook runs. Moon installs the Bun workspace
 first, and `lint` runs `typecheck` and ShellCheck on `scripts/pulumi` first (the shared wrapper is checked by the `scripts` project).
 The tests run the program against Pulumi mocks with the committed `dev`
 config, so they need no AWS credentials, state or passphrase; see

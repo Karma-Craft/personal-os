@@ -59,42 +59,54 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 
 ## Local verification hooks
 
-Hooks are optional. Before installing, record any existing hook path and scope:
+The first interactive `devenv shell` in a checkout installs the hooks
+(`scripts/install-hooks.sh`), and `vcs.sync: true` in `.moon/workspace.yml`
+makes every Moon task install or refresh them, including after a hook command
+changes. A fresh clone has no hooks until one of those runs. Moon sets `core.hooksPath` to the checkout's
+`.moon/hooks` directory. They are the repository's only gate: there is no CI.
+Record any existing hook path before you first enter the shell, and do not
+install over custom or legacy file hooks without first migrating them:
 
 ```sh
 git config --show-origin --show-scope --get-all core.hooksPath
 git rev-parse --git-path hooks
 ```
 
-Moon sets `core.hooksPath` to the checkout's `.moon/hooks` directory. Do not
-install over custom or legacy file hooks without first migrating them. If you
-enabled the old Git config hooks, remove the `hook.personal-os-verify-commit`
-and `hook.personal-os-verify-push` sections from the config where you added them
-before opting in.
+What each hook runs is defined in [`scripts/hook.sh`](../scripts/hook.sh); the
+Moon wiring is in `.moon/workspace.yml`. Read those for behavior. Caveats the
+scripts can't state:
 
-From the repository root, enter the locked `devenv shell` and opt in explicitly:
+- **Working tree, not staged contents:** pre-commit picks the affected
+  `format` tasks from staged and modified paths (modified covers
+  `git commit -a`, whose temporary index Moon does not see), and those tasks
+  read the working tree. A partially staged file can pass while its staged
+  version is unformatted, and an unrelated unformatted edit in the same
+  project blocks the commit.
+- **Clean tree on push:** pre-push refuses to run while the working tree has
+  uncommitted or untracked changes. The Checks read the working tree, but Git
+  pushes commits, so stray edits could make a broken commit pass.
+- **Caching on push:** `format` and `lint` reuse Moon's cache when their
+  inputs are unchanged. Every `test` task sets `cache: false`, so tests rerun
+  on every push.
+- **Multi-ref pushes:** pre-push tests `HEAD`'s checkout, not each pushed ref.
+- **Worktrees and older branches:** `core.hooksPath` is one absolute path in
+  the shared Git config, so every worktree runs this checkout's hooks. A branch
+  without `scripts/hook.sh` prints a notice and skips them.
+- **Not checked by any hook:** Python (including `scripts/*.py` formatting),
+  Markdown, JSON outside a project, and YAML (oxfmt ignores it). Only the
+  `scripts` shell and test Checks and each project's own Checks run.
+- **Exit 127 (`oxfmt: command not found`):** an empty `node_modules` left by a
+  partial install stops Moon from reinstalling. Run `rm -rf node_modules` and
+  retry.
+- **Skipping:** `--no-verify`, a checkout that has not yet run a Moon task or
+  entered an interactive `devenv shell`, or a branch that predates the hooks skips them. Run
+  `moon run :format :lint :test` by hand before merging in those cases.
 
-```sh
-moon sync vcs-hooks
-```
-
-Commit and push from that shell so Git can find the pinned Moon and project
-tools. Re-run the sync command when the hook definitions change.
-
-- **Pre-commit:** Moon uses staged paths to select affected `format` tasks.
-  Those tasks read the working tree, not the staged contents.
-- **Pre-push:** Moon runs `format`, `lint`, and `test` tasks in the current
-  checkout. It does not check the exact pushed commit or verify each ref in a
-  multi-ref push.
-- **CI:** One Moon matrix job on Ubuntu and macOS runs
-  `moon run :format :lint :test --affected` for every project, and the
-  separate changed-path Check applies the 30-path PR limit. The local hooks do
-  not enforce that limit.
-
-To opt out, run `moon sync vcs-hooks --clean` while Git still points at Moon's
-hooks. This removes the generated files and unsets the hook path Moon configured;
-it does not restore a setting Moon overwrote. Check the effective path again and
-restore the prior setting in its original scope if needed.
+To opt out, set `vcs.sync: false` and run `moon sync vcs-hooks --clean` while Git
+still points at Moon's hooks. This removes the generated files and unsets the
+hook path Moon configured; it does not restore a setting Moon overwrote. Check
+the effective path again and restore the prior setting in its original scope if
+needed.
 
 These hooks are a convenience, not a sandbox or proof of what was committed
 or pushed. Run them only on code you trust; the tasks run with your permissions.

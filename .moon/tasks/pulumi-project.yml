@@ -1,0 +1,25 @@
+$schema: 'https://moonrepo.dev/schemas/tasks.json'
+
+# Cloud tasks for Pulumi projects (tag `pulumi`). They read or change live AWS
+# and 1Password, so no hook runs them. scripts/pulumi resolves the stack
+# passphrase from 1Password for the one command and targets $STACK (default
+# dev). Arguments after `--` pass through to Pulumi.
+inheritedBy:
+  tag: 'pulumi'
+
+tasks:
+  preview:
+    command: 'scripts/pulumi preview'
+    options:
+      cache: false
+  # An Operation: Pulumi shows the preview and asks before applying.
+  up:
+    command: 'scripts/pulumi up'
+    options:
+      cache: false
+      interactive: true
+  # Non-secret outputs only. The access key's secret lives in 1Password.
+  outputs:
+    command: 'scripts/pulumi stack output'
+    options:
+      cache: false

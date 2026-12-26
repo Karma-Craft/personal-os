@@ -15,7 +15,10 @@ class ReviewEvidenceTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.repo = Path(temporary.name)
-        self.env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        # Drop inherited GIT_* variables: under a Git hook, GIT_DIR would point
+        # these commands at the real repository instead of the throwaway one.
+        inherited = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env = {**inherited, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
         self.git("init", "--quiet")
         self.git("config", "core.hooksPath", os.devnull)
         self.git("config", "user.name", "Test")

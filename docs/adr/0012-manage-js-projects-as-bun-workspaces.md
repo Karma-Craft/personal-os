@@ -15,6 +15,6 @@ JavaScript and TypeScript projects are Bun workspaces of the root `package.json`
 
 ## Consequences
 
-- Any change to `bun.lock` marks every JS project affected in CI.
+- Any change to `bun.lock` marks every JS project affected, so the pre-push hook reruns their Checks.
 - Bun's isolated `node_modules` layout means a project sees the dependencies it declares plus the shared dev tools at the root.
 - Installs use `--frozen-lockfile`, so run `bun install` at the root after editing any dependency, and commit the updated `bun.lock`.

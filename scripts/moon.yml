@@ -11,11 +11,11 @@ tasks:
     script: 'shellcheck *.sh'
     inputs:
       - '*.sh'
-  # Runs .github/workflows/ci.yml locally with act; see README.md.
-  # Arguments after `--` go to act, e.g. `-- -j checks`.
-  act:
-    command: 'bash act.sh'
+  # The review-evidence helper's tests. They create throwaway Git repos.
+  test:
+    command: 'python3 -I -m unittest discover -s tests'
+    inputs:
+      - '*.py'
+      - 'tests/**/*.py'
     options:
       cache: false
-      runInCI: false
-      outputStyle: 'stream'

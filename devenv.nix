@@ -1,4 +1,4 @@
-{ inputs, lib, pkgs, ... }:
+{ inputs, pkgs, ... }:
 {
   packages = [
     pkgs.moon
@@ -9,6 +9,8 @@
     pkgs.rtk
     # Lints the repo's shell scripts.
     pkgs.shellcheck
+    # Runs the repo's Python tooling tests (scripts:test).
+    pkgs.python3
     # Backs up the Obsidian vault (infra/obsidian-backup); its tests need it.
     pkgs.restic
     pkgs.rustc
@@ -16,23 +18,13 @@
     pkgs.rustfmt
     pkgs.clippy
     # The CLI plus the Node.js language host only. pulumi-bin bundles every
-    # provider plugin and fills CI runner disks; Pulumi fetches the AWS
+    # provider plugin and takes gigabytes of disk; Pulumi fetches the AWS
     # plugin that package.json pins instead.
     pkgs.pulumi
     pkgs.pulumiPackages.pulumi-nodejs
-    # Run .github/workflows/ci.yml locally (`moon run scripts:act`). act
-    # needs a Docker engine: a Colima VM, which requires the Docker CLI.
-    pkgs.act
-    pkgs.colima
-    pkgs.docker-client
   ];
 
   profiles = {
-    # The changed-path check does not need the workspace's project tools.
-    ci.module.packages = lib.mkForce [
-      pkgs.git
-      pkgs.python3
-    ];
     reports.module = ./scripts/reports.nix;
     matt-skills.module.env.MATT_SKILLS_SOURCE = toString inputs.matt-skills;
   };
@@ -43,6 +35,7 @@
   enterShell = ''
     if [[ $- == *i* && -z "''${CI:-}" ]]; then
       bash "$DEVENV_ROOT/scripts/setup-shell.sh"
+      bash "$DEVENV_ROOT/scripts/install-hooks.sh"
     fi
   '';
 }

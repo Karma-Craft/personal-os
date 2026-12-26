@@ -1,3 +1,7 @@
+# Floor, not a pin: the hooks use `moon sync vcs-hooks`, which Moon 2.6 provides.
+# devenv.lock pins the exact Moon.
+versionConstraint: '>=2.6.0'
+
 projects:
   - 'apps/**/moon.yml'
   - 'libs/**/moon.yml'
@@ -7,9 +11,11 @@ projects:
 
 vcs:
   defaultBranch: main
-  sync: false
+  sync: true
   hooks:
+    # What each hook does lives in scripts/hook.sh. The only logic here skips a
+    # branch that predates it (a worktree on an older branch shares this path).
     pre-commit:
-      - 'moon run :format --affected=local --status=staged --cache off'
+      - '[ -f scripts/hook.sh ] || { echo "hooks: scripts/hook.sh missing, skipping." >&2; exit 0; }; exec bash scripts/hook.sh pre-commit'
     pre-push:
-      - 'moon run :format :lint :test --cache off'
+      - '[ -f scripts/hook.sh ] || { echo "hooks: scripts/hook.sh missing, skipping." >&2; exit 0; }; exec bash scripts/hook.sh pre-push'

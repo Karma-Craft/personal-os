@@ -98,8 +98,8 @@ checked SHA, exit status, relevant output, and any external setup.
 
 ## Limits
 
-This local workflow is advisory, not a CI gate or replacement for deterministic
-CI and human review. Missing specifications, incomplete diffs, unavailable or
+This local workflow is advisory, not a replacement for the Git hooks or human
+review. Missing specifications, incomplete diffs, unavailable or
 blocked children, failed or unrun Checks, and changed review snapshots are
 reported as INCOMPLETE rather than a clean result. The reviewers cannot run
 shell commands or obtain a diff themselves; the coordinator supplies it.
