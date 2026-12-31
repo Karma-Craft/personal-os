@@ -3,6 +3,7 @@ import * as AWS from "@pulumi/aws";
 import { instanceProfile } from "./instance-role";
 import { internetRoute, securityGroup, subnet } from "./network";
 import { setting } from "./settings";
+import { snapshotTag } from "./snapshots";
 
 // nixos/26.05.16276.90465a9eff07-x86_64-linux in us-east-2, published on
 // 2026-12-27 by the NixOS project (owner 427812963091). Copied from
@@ -33,7 +34,7 @@ export const instance = new AWS.ec2.Instance(
     iamInstanceProfile: instanceProfile.name,
     subnetId: subnet.id,
     vpcSecurityGroupIds: [securityGroup.id],
-    tags: { Name: "opencode-host" },
+    tags: { Name: "opencode-host", ...snapshotTag },
   },
   { protect: true, dependsOn: [internetRoute] },
 );

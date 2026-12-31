@@ -33,8 +33,10 @@ export function runDev(): Promise<DevStack> {
         "aws:ec2/internetGateway:InternetGateway": () => ({ id: "igw-mock" }),
         "aws:ec2/routeTable:RouteTable": () => ({ id: "rtb-mock" }),
         "aws:ec2/securityGroup:SecurityGroup": () => ({ id: "sg-mock" }),
-        "aws:iam/role:Role": ({ name }) =>
-          name === "opencode-host" ? { id: "instance-role-mock" } : {},
+        "aws:iam/role:Role": ({ name }) => ({
+          id: name === "opencode-host" ? "instance-role-mock" : "snapshot-role-mock",
+          state: { arn: `arn of ${name}` },
+        }),
         "aws:iam/instanceProfile:InstanceProfile": () => ({
           state: { name: "instance-profile-mock" },
         }),
@@ -43,6 +45,8 @@ export function runDev(): Promise<DevStack> {
         "aws:ec2/instance:Instance": () => ({ id: "i-mock", state: { publicIp: "192.0.2.1" } }),
       },
       calls: {
+        "aws:index/getCallerIdentity:getCallerIdentity": () => ({ accountId }),
+        "aws:index/getRegion:getRegion": (_, config) => ({ region: config["aws:region"] }),
         "onepassword:index/getVault:getVault": ({ name }) => ({ name, uuid: `uuid of ${name}` }),
         "onepassword:index/getItem:getItem": ({ vault, title }) => ({
           sections: settingsItem[`${vault}/${title}`],
