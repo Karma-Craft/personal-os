@@ -12,7 +12,10 @@ const settingsItem: Record<string, object[]> = {
   "uuid of Cloud Services/opencode-host settings": [
     {
       label: "settings",
-      fields: [{ label: "ssh public key", value: "invented public key" }],
+      fields: [
+        { label: "ssh public key", value: "invented public key" },
+        { label: "alert email", value: "invented alert address" },
+      ],
     },
   ],
 };
@@ -21,7 +24,16 @@ export type DevStack = MockedStack<typeof Index>;
 
 /** Runs `dev`, with any `overrides` to its committed config. */
 export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
-  // index.ts registers its resources only when it first loads.
+  // index.ts registers resources on import, so import it after the mocks.
+  return runDevModule(() => import("../index"), overrides);
+}
+
+/** Like `runDev`, but loads only what `load` imports. */
+export function runDevModule<T>(
+  load: () => Promise<T>,
+  overrides?: Record<string, string>,
+): Promise<MockedStack<T>> {
+  // A module registers its resources only when it first loads.
   vi.resetModules();
   return runMockedStack(
     {
@@ -38,6 +50,10 @@ export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
         "aws:ec2/keyPair:KeyPair": () => ({ state: { keyName: "key-mock" } }),
         // 192.0.2.0/24 is reserved for documentation.
         "aws:ec2/instance:Instance": () => ({ state: { publicIp: "192.0.2.1" } }),
+        "aws:sns/topic:Topic": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
+        "aws:cloudwatch/metricAlarm:MetricAlarm": ({ name }) => ({
+          state: { arn: `arn of ${name}` },
+        }),
       },
       calls: {
         "aws:index/getCallerIdentity:getCallerIdentity": () => ({ accountId }),
@@ -48,7 +64,6 @@ export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
         }),
       },
     },
-    // index.ts registers resources on import, so import it after the mocks.
-    () => import("../index"),
+    load,
   );
 }

@@ -5,7 +5,32 @@ import { type DevStack, runDev } from "./test/run-dev";
 
 // Every resource, as `type::name`, by the module that registers it.
 const resources: Record<string, string[]> = {
+  "alert-test": [
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-alert-test",
+    "aws:iam/role:Role::opencode-host-alert-test",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host-alert-test",
+    "aws:scheduler/schedule:Schedule::opencode-host-alert-test",
+  ],
+  alerts: [
+    "aws:sns/topic:Topic::opencode-host-alerts",
+    "aws:sns/topicPolicy:TopicPolicy::opencode-host-alerts",
+    "aws:sns/topicSubscription:TopicSubscription::opencode-host-alerts",
+  ],
   host: ["aws:ec2/instance:Instance::opencode-host", "aws:ec2/keyPair:KeyPair::opencode-host"],
+  "host-alarms": [
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-automation-problems",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-cpu-credits-low",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-credential-expiring",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-disk-full",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-memory-low",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-opencode-down",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-refused-connections",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-remote-access-on",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-service-problems",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-status-check-failed",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-system-outdated",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-tailnet-down",
+  ],
   "instance-role": [
     "aws:iam/instanceProfile:InstanceProfile::opencode-host",
     "aws:iam/role:Role::opencode-host",
