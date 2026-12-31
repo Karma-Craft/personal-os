@@ -38,6 +38,10 @@ whole repository, whatever the host or path), and on Sundays `restic check`. It
 fails with a nonzero exit and a message on any problem and never prints
 credentials.
 
+The stack's passphrase is in the 1Password item that `passphraseItem` in
+`Pulumi.yaml` names, the same one as obsidian-sync; see
+[Name the passphrase item](../obsidian-sync/README.md#name-the-passphrase-item).
+
 ## Setup
 
 Order matters. Steps 2 and 3 change live systems: they are **Operations**.
@@ -176,7 +180,8 @@ moon run obsidian-backup:format obsidian-backup:lint obsidian-backup:test
 ```
 
 `lint` runs ShellCheck on `scripts/`. `scripts/pulumi` is a stub for the shared
-wrapper `scripts/pulumi-project.sh` at the repo root, tested there. The Pulumi tests use mocks with no AWS or
-1Password access. `scripts/backup.test.ts` runs `backup.sh` against an invented
+wrapper `scripts/pulumi-project.sh` at the repo root, tested in obsidian-sync.
+The Pulumi tests use mocks with no AWS or 1Password access.
+`scripts/backup.test.ts` runs `backup.sh` against an invented
 vault and a temporary local restic repository, and skips if `restic` is missing
 (devenv provides it). None of the checks touches the real vault or bucket.
