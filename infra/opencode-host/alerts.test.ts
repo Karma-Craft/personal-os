@@ -1,31 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type * as Alerts from "./alerts";
-import { type Inputs, secretInput } from "./test/pulumi-mocks";
-import { accountId, type DevStack, runDev, runDevModule } from "./test/run-dev";
+import { secretInput } from "./test/pulumi-mocks";
+import { accountId, type DevStack, runDev } from "./test/run-dev";
 
 const topicArn = "arn of opencode-host-alerts";
 
-// The conditions AWS recommends for alarm notifications:
-// https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/US_SetupSNS.html
-const alarmsMayPublish = {
-  Sid: "CloudWatchAlarms",
-  Effect: "Allow",
-  Principal: { Service: "cloudwatch.amazonaws.com" },
-  Action: "sns:Publish",
-  Resource: topicArn,
-  Condition: {
-    StringEquals: { "aws:SourceAccount": accountId },
-    ArnLike: { "aws:SourceArn": `arn:aws:cloudwatch:us-east-2:${accountId}:alarm:*` },
-  },
-};
-
-const statementsOf = (stack: { resource(type: string, name: string): Inputs }): Inputs[] => {
-  const { arn, policy } = stack.resource("aws:sns/topicPolicy:TopicPolicy", "opencode-host-alerts");
-  expect(arn).toBe(topicArn);
-  return JSON.parse(policy).Statement;
-};
-
-describe("the dev stack", () => {
+describe("alerts", () => {
   let stack: DevStack;
 
   beforeAll(async () => {
@@ -53,62 +32,32 @@ describe("the dev stack", () => {
     expect(topic).not.toHaveProperty("kmsMasterKeyId");
   });
 
-  it("lets only named AWS services publish, each to this topic", () => {
-    const statements = statementsOf(stack);
-    expect(statements).toContainEqual(alarmsMayPublish);
-    for (const statement of statements) {
-      expect(statement).toMatchObject({
-        Effect: "Allow",
-        Action: "sns:Publish",
-        Resource: topicArn,
-        Principal: { Service: expect.stringMatching(/^[a-z]+\.amazonaws\.com$/) },
-      });
-      expect(Object.keys(statement.Principal)).toEqual(["Service"]);
-    }
-  });
-});
-
-// Runs only the alerts module, plus what `use` does with it.
-const runAlerts = (use: (alerts: typeof Alerts) => void) =>
-  runDevModule(async () => use(await import("./alerts")));
-
-describe("the alert publishers", () => {
-  it("are only this account's CloudWatch alarms until a module adds one", async () => {
-    const stack = await runAlerts((alerts) => alerts.createAlertTopicPolicy());
-    expect(statementsOf(stack)).toEqual([alarmsMayPublish]);
-  });
-
-  it("gain the one a module allows", async () => {
-    const stack = await runAlerts((alerts) => {
-      alerts.allowAlertPublisher({ sid: "Invented", service: "invented.amazonaws.com" });
-      alerts.createAlertTopicPolicy();
-    });
-    expect(statementsOf(stack)).toEqual([
-      alarmsMayPublish,
-      {
-        Sid: "Invented",
-        Effect: "Allow",
-        Principal: { Service: "invented.amazonaws.com" },
-        Action: "sns:Publish",
-        Resource: topicArn,
+  it("lets only this account's CloudWatch alarms and budgets publish", () => {
+    const mayPublish = (sid: string, service: string, sourceArn: string) => ({
+      Sid: sid,
+      Effect: "Allow",
+      Principal: { Service: service },
+      Action: "sns:Publish",
+      Resource: topicArn,
+      Condition: {
+        StringEquals: { "aws:SourceAccount": accountId },
+        ArnLike: { "aws:SourceArn": sourceArn },
       },
+    });
+    const { arn, policy } = stack.resource(
+      "aws:sns/topicPolicy:TopicPolicy",
+      "opencode-host-alerts",
+    );
+    expect(arn).toBe(topicArn);
+    expect(JSON.parse(policy).Statement).toEqual([
+      // https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/US_SetupSNS.html
+      mayPublish(
+        "CloudWatchAlarms",
+        "cloudwatch.amazonaws.com",
+        `arn:aws:cloudwatch:us-east-2:${accountId}:alarm:*`,
+      ),
+      // https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-sns-policy.html
+      mayPublish("Budgets", "budgets.amazonaws.com", `arn:aws:budgets::${accountId}:*`),
     ]);
-  });
-
-  it("can't share a statement name", async () => {
-    await runAlerts((alerts) => {
-      expect(() =>
-        alerts.allowAlertPublisher({ sid: "CloudWatchAlarms", service: "invented.amazonaws.com" }),
-      ).toThrow(/CloudWatchAlarms.*already/);
-    });
-  });
-
-  it("can't be added once the policy exists, so none is silently left out", async () => {
-    await runAlerts((alerts) => {
-      alerts.createAlertTopicPolicy();
-      expect(() =>
-        alerts.allowAlertPublisher({ sid: "Late", service: "invented.amazonaws.com" }),
-      ).toThrow(/Late.*after/);
-    });
   });
 });

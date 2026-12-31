@@ -23,9 +23,12 @@ flowchart LR
   Host -.-> Snapshots
   Host -.->|"metrics"| Alarms["CloudWatch alarms"]
   DNS -.->|"blocked lookups"| Alarms
+  Snapshots -.->|"none for 36 hours"| Alarms
+  Budgets["AWS Budgets"] -.->|"spend and credits"| Topic
   Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
   Trail["CloudTrail trail"] -->|"kept 90 days"| Logs[("Log bucket")]
   Trail -.->|"account events"| Rules["EventBridge rules"] --> Topic
+  DLM -.->|"policy error"| Rules
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
@@ -67,11 +70,11 @@ Alarms, budgets and the like each get their own module:
 `alerts.ts` owns the topic. How to send to it depends on what notices the
 problem:
 
-| What notices it                                 | Use                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------ |
-| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email        |
-| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email |
-| Another service that publishes, such as Budgets | `allowAlertPublisher`, then send to `alertTopic.arn`                           |
+| What notices it                                 | Use                                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email          |
+| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email   |
+| Another service that publishes, such as Budgets | Add it to `alertTopicPolicy` in `alerts.ts`, then send to `alertTopicPolicy.arn` |
 
 For an event, give the pattern, the values to take from the event and the text.
 `account-alerts.ts` is a full example:
@@ -94,24 +97,8 @@ emailOnEvent({
 });
 ```
 
-For another service, add its permission in your module:
-
-```ts
-import * as AWS from "@pulumi/aws";
-import { allowAlertPublisher } from "./alerts";
-
-const accountId = AWS.getCallerIdentityOutput().accountId;
-
-allowAlertPublisher({
-  sid: "Budgets", // unique, letters and digits
-  service: "budgets.amazonaws.com",
-  condition: { StringEquals: { "aws:SourceAccount": accountId } },
-});
-```
-
-A topic has one access policy. `index.ts` writes it after importing every
-module, so your module never edits it. Give a `condition` wherever the service
-supports one.
+For another service, sending to the policy's ARN instead of the topic's makes
+Pulumi create the permission first. `budgets.ts` does this.
 
 Alarms on the `CWAgent` and `AWS/EC2` namespaces must use a metric name from
 MIT-262's table, which `host-alarms.test.ts` holds.
@@ -206,6 +193,37 @@ open a Session Manager session and check that its email arrives.
 They cover `us-east-2` only. The trail records every Region, and keeps its logs
 in S3 for 90 days.
 
+### Backups and money
+
+| Email about            | Sent when                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Missing snapshot       | No snapshot has completed for 36 hours, and again when one does                                              |
+| Snapshot policy error  | The policy enters its error state; the email gives AWS's cause                                               |
+| Spend and free credits | Actual or forecast spend passes the monthly limit, or 80% of the free credits are used in this calendar year |
+
+Both budgets cover the whole AWS account and count usage before credits. AWS
+updates them up to three times a day and needs about 5 weeks of usage before it
+can forecast. It also writes the budget emails, so they don't say what to do
+first:
+
+- **Monthly spend:** find the service that costs more in Cost Explorer.
+- **Free credits:** upgrade to the paid plan before they run out, or AWS closes
+  the account.
+
+The limits are in `Pulumi.dev.yaml`. To test a budget, which is an **Operation**:
+
+1. Set its limit below the current spend, run `up` and wait for the email.
+2. Put the limit back.
+3. Delete the budget and create it again. AWS sends an actual-spend alert only
+   once per period, which is a year for the credits, and doesn't say that a new
+   limit resets that. For the monthly budget, the name ends in `monthly-spend`:
+
+   ```sh
+   scripts/pulumi destroy --target \
+     'urn:pulumi:dev::opencode-host::aws:budgets/budget:Budget::opencode-host-free-credits'
+   moon run opencode-host:up
+   ```
+
 ### After a first deployment
 
 Emails sent before you confirm the subscription are lost, so also check the
@@ -213,6 +231,10 @@ alarm states in the CloudWatch console.
 
 - `opencode-down` fires until the host sends its heartbeat.
 - `cpu-credits-low` fires once, then clears.
+- `snapshot-missing` fires, then clears within about an hour of the first
+  completed snapshot, which starts between 08:00 and 09:00 UTC. If it doesn't
+  clear although a snapshot completed, the alarm isn't counting snapshots: check
+  the `MatchedEvents` metric of the `opencode-host-snapshot-completed` rule.
 - Each host alarm sends one "OK" email when its first healthy data arrives,
   although nothing was wrong. AWS counts that as the end of a problem.
   `status-check-failed` and `dns-blocked` do so within minutes; the `CWAgent`
@@ -361,7 +383,9 @@ scripts/pulumi refresh --preview-only --expect-no-changes
 
 Get a fresh cost approval first. Then set `opencode-host:instanceType` in
 `Pulumi.dev.yaml` to `t3.micro`, `t3.small` or `t3.medium` and run `up`. This
-stops and starts the host, which also gives it a new public address.
+stops and starts the host, which also gives it a new public address. Approving a
+larger instance means raising `opencode-host:monthlySpendLimitUsd` too, because
+even `t3.small` brings the total to about USD 24 a month.
 
 ## Fix the state
 

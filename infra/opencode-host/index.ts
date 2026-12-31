@@ -2,8 +2,8 @@
 // when imported; stack.test.ts lists them all.
 import "./account-alerts";
 import "./alert-test";
-import { createAlertTopicPolicy } from "./alerts";
 import "./audit-trail";
+import "./budgets";
 import "./dns-firewall";
 import "./generated-secrets";
 import "./host-alarms";
@@ -11,9 +11,7 @@ import "./host-device";
 import "./instance-role";
 import "./network";
 import "./region-defaults";
+import "./snapshot-alarms";
 import "./snapshots";
 
 export { instanceId, publicIp } from "./host";
-
-// The imports above run first, so every alert publisher is in by now.
-createAlertTopicPolicy();

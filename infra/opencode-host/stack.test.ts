@@ -42,6 +42,10 @@ const resources: Record<string, string[]> = {
     "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock::opencode-host-trail",
     "aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration::opencode-host-trail",
   ],
+  budgets: [
+    "aws:budgets/budget:Budget::opencode-host-free-credits",
+    "aws:budgets/budget:Budget::opencode-host-monthly-spend",
+  ],
   "dns-firewall": [
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-dns-blocked",
     "aws:route53/resolverFirewallDomainList:ResolverFirewallDomainList::opencode-host-tunnels",
@@ -88,6 +92,14 @@ const resources: Record<string, string[]> = {
     "aws:ebs/encryptionByDefault:EncryptionByDefault::opencode-host",
     "aws:ebs/snapshotBlockPublicAccess:SnapshotBlockPublicAccess::opencode-host",
     "aws:ec2/imageBlockPublicAccess:ImageBlockPublicAccess::opencode-host",
+  ],
+  "snapshot-alarms": [
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-snapshot-completed",
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-snapshot-policy-error",
+    "aws:cloudwatch/eventTarget:EventTarget::opencode-host-snapshot-policy-error",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-snapshot-missing",
+    "aws:iam/role:Role::opencode-host-snapshot-policy-error",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host-snapshot-policy-error",
   ],
   snapshots: [
     "aws:dlm/lifecyclePolicy:LifecyclePolicy::opencode-host",

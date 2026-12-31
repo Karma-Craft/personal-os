@@ -5,5 +5,10 @@ config:
   # AWS's Aggregate Threat List in us-east-2. "Set up" in the README has the
   # command that finds the ID; no preview or up runs without it.
   # opencode-host:threatListId: rslvr-fdl-…
+  # Before credits, for the whole AWS account. See "Alerts" in the README.
+  opencode-host:monthlySpendLimitUsd: 20
+  # The free-plan credits left on 2026-12-31. The budget counts usage from
+  # 1 January 2027, so don't lower this as credits are used.
+  opencode-host:freeCreditsUsd: 99.97
   # Once the host is in the tailnet, add `opencode-host:hostJoined: true`. See
   # "After the host joins" in the README.
