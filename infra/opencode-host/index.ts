@@ -11,6 +11,7 @@ import "./host-device";
 import "./instance-role";
 import "./network";
 import "./region-defaults";
+import "./snapshot-alarms";
 import "./snapshots";
 
 export { instanceId, publicIp } from "./host";

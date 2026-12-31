@@ -89,6 +89,12 @@ const resources: Record<string, string[]> = {
     "aws:ebs/snapshotBlockPublicAccess:SnapshotBlockPublicAccess::opencode-host",
     "aws:ec2/imageBlockPublicAccess:ImageBlockPublicAccess::opencode-host",
   ],
+  "snapshot-alarms": [
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-snapshot-completed",
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-snapshot-policy-error",
+    "aws:cloudwatch/eventTarget:EventTarget::opencode-host-snapshot-policy-error",
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-snapshot-missing",
+  ],
   snapshots: [
     "aws:dlm/lifecyclePolicy:LifecyclePolicy::opencode-host",
     "aws:iam/role:Role::opencode-host-snapshots",
