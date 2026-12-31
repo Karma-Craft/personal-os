@@ -6,6 +6,16 @@ import { type MockedStack, runMockedStack } from "./pulumi-mocks";
 
 export const accountId = "123456789012";
 
+// The Owner's settings item, by vault and title: any other lookup finds nothing.
+const settingsItem: Record<string, object[]> = {
+  "uuid of Cloud Services/opencode-host settings": [
+    {
+      label: "settings",
+      fields: [{ label: "ssh public key", value: "invented public key" }],
+    },
+  ],
+};
+
 export type DevStack = MockedStack<typeof Index>;
 
 export function runDev(): Promise<DevStack> {
@@ -25,6 +35,18 @@ export function runDev(): Promise<DevStack> {
         "aws:ec2/securityGroup:SecurityGroup": () => ({ id: "sg-mock" }),
         "aws:iam/role:Role": ({ name }) =>
           name === "opencode-host" ? { id: "instance-role-mock" } : {},
+        "aws:iam/instanceProfile:InstanceProfile": () => ({
+          state: { name: "instance-profile-mock" },
+        }),
+        "aws:ec2/keyPair:KeyPair": () => ({ state: { keyName: "key-mock" } }),
+        // 192.0.2.0/24 is reserved for documentation.
+        "aws:ec2/instance:Instance": () => ({ id: "i-mock", state: { publicIp: "192.0.2.1" } }),
+      },
+      calls: {
+        "onepassword:index/getVault:getVault": ({ name }) => ({ name, uuid: `uuid of ${name}` }),
+        "onepassword:index/getItem:getItem": ({ vault, title }) => ({
+          sections: settingsItem[`${vault}/${title}`],
+        }),
       },
     },
     // index.ts registers resources on import, so import it after the mocks.
