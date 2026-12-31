@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Inputs, isProtected, outputValue, secretInput } from "./test/pulumi-mocks";
 import { type DevStack, runDev } from "./test/run-dev";
 
@@ -77,4 +77,26 @@ describe("key pair", () => {
     expect(secretInput(publicKey)).toEqual({ secret: true, value: "invented public key" });
     expect(instance.keyName).toBe("key-mock");
   });
+});
+
+describe("instanceType setting", () => {
+  // index.ts registers resources only when it first loads; see runMockedStack.
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it.each(["t3.small", "t3.medium"])("resizes the host to %s", async (instanceType) => {
+    const resized = await runDev({ instanceType });
+    expect(resized.resource("aws:ec2/instance:Instance", "opencode-host")).toMatchObject({
+      instanceType,
+      creditSpecification: { cpuCredits: "standard" },
+    });
+  });
+
+  it.each(["t3.large", "t3.nano", "t4g.small", "T3.MICRO", ""])(
+    "refuses %j",
+    async (instanceType) => {
+      await expect(runDev({ instanceType })).rejects.toThrow(/instanceType.*t3\.micro/);
+    },
+  );
 });

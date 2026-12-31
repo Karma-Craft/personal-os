@@ -1,5 +1,6 @@
 // The remote host. nix-config owns everything inside its operating system.
 import * as AWS from "@pulumi/aws";
+import * as Pulumi from "@pulumi/pulumi";
 import { instanceProfile } from "./instance-role";
 import { internetRoute, securityGroup, subnet } from "./network";
 import { setting } from "./settings";
@@ -12,6 +13,11 @@ import { snapshotTag } from "./snapshots";
 // that. A literal ID, because changing it replaces the instance and its disk.
 const nixosAmi = "ami-000cda69c88d7df53";
 
+// The approved sizes, smallest first. The value is in Pulumi.dev.yaml.
+const instanceType = new Pulumi.Config().require("instanceType", {
+  allowedValues: ["t3.micro", "t3.small", "t3.medium"],
+});
+
 // Lets the PC run the first deployment over SSH through Session Manager.
 const keyPair = new AWS.ec2.KeyPair("opencode-host", { publicKey: setting("ssh public key") });
 
@@ -19,7 +25,7 @@ export const instance = new AWS.ec2.Instance(
   "opencode-host",
   {
     ami: nixosAmi,
-    instanceType: "t3.micro",
+    instanceType,
     // T3 defaults to `unlimited`, which bills a runaway agent instead of
     // slowing it down.
     creditSpecification: { cpuCredits: "standard" },

@@ -18,14 +18,15 @@ const settingsItem: Record<string, object[]> = {
 
 export type DevStack = MockedStack<typeof Index>;
 
-export function runDev(): Promise<DevStack> {
+/** Runs `dev`, with any `overrides` to its committed config. */
+export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
   return runMockedStack(
     {
       projectDir: Path.join(__dirname, ".."),
       stack: "dev",
       // Structured in Pulumi.yaml, which the helper can't read; project.test.ts
       // checks the real value.
-      config: { "aws:allowedAccountIds": JSON.stringify([accountId]) },
+      config: { "aws:allowedAccountIds": JSON.stringify([accountId]), ...overrides },
       // One ID per type, because most resources share the name `opencode-host`.
       state: {
         "aws:ec2/vpc:Vpc": () => ({ id: "vpc-mock" }),
