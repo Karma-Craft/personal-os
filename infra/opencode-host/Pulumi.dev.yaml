@@ -2,5 +2,8 @@
 config:
   # t3.micro, t3.small or t3.medium. See "Resize the host" in the README.
   opencode-host:instanceType: t3.micro
+  # AWS's Aggregate Threat List in us-east-2. "Set up" in the README has the
+  # command that finds the ID; no preview or up runs without it.
+  # opencode-host:threatListId: rslvr-fdl-…
   # Once the host is in the tailnet, add `opencode-host:hostJoined: true`. See
   # "After the host joins" in the README.

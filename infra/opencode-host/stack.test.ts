@@ -42,6 +42,14 @@ const resources: Record<string, string[]> = {
     "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock::opencode-host-trail",
     "aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration::opencode-host-trail",
   ],
+  "dns-firewall": [
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-dns-blocked",
+    "aws:route53/resolverFirewallDomainList:ResolverFirewallDomainList::opencode-host-tunnels",
+    "aws:route53/resolverFirewallRule:ResolverFirewallRule::opencode-host-threats",
+    "aws:route53/resolverFirewallRule:ResolverFirewallRule::opencode-host-tunnels",
+    "aws:route53/resolverFirewallRuleGroup:ResolverFirewallRuleGroup::opencode-host",
+    "aws:route53/resolverFirewallRuleGroupAssociation:ResolverFirewallRuleGroupAssociation::opencode-host",
+  ],
   "generated-secrets": [
     "onepassword:index/item:Item::opencode-server-password",
     "onepassword:index/item:Item::tailscale-auth-key",

@@ -4,6 +4,7 @@ import "./account-alerts";
 import "./alert-test";
 import { createAlertTopicPolicy } from "./alerts";
 import "./audit-trail";
+import "./dns-firewall";
 import "./generated-secrets";
 import "./host-alarms";
 import "./host-device";

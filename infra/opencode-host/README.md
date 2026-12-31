@@ -1,9 +1,9 @@
 # opencode-host
 
 Pulumi program (TypeScript) for what surrounds the **Remote host**: its AWS
-network, instance, role, daily snapshots, audit trail and email alerts, its
-Tailscale sign-in and its first secrets in 1Password. nix-config owns everything
-inside the operating system. See the
+network, DNS blocking, instance, role, daily snapshots, audit trail and email
+alerts, its Tailscale sign-in and its first secrets in 1Password. nix-config
+owns everything inside the operating system. See the
 [design](../../docs/designs/opencode-remote-host.md) and ADRs
 [0007](../../docs/adr/0007-run-opencode-on-an-always-on-ec2-instance.md),
 [0008](../../docs/adr/0008-no-inbound-access-to-the-remote-host.md) and
@@ -18,9 +18,11 @@ flowchart LR
     Host["EC2 instance, encrypted 30 GB disk"]
   end
   Host -->|"outbound only"| Internet
+  Host -->|"name lookups"| DNS["DNS Firewall"]
   DLM["Data Lifecycle Manager"] -->|"daily, kept 7 days"| Snapshots[("Snapshots")]
   Host -.-> Snapshots
   Host -.->|"metrics"| Alarms["CloudWatch alarms"]
+  DNS -.->|"blocked lookups"| Alarms
   Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
   Trail["CloudTrail trail"] -->|"kept 90 days"| Logs[("Log bucket")]
   Trail -.->|"account events"| Rules["EventBridge rules"] --> Topic
@@ -149,21 +151,30 @@ gates H1 (cost) and H10 (1Password recovery) come first.
    `opencode-host Tailscale OAuth client`: the client ID as `username`, the
    client secret as `password`.
 4. Sign in with `aws login` and unlock the 1Password desktop app.
-5. From this directory, inside `devenv shell`, create the stack, then commit
+5. Find the ID of AWS's threat list, which differs per Region. This command
+   only reads. Put the ID it prints in `Pulumi.dev.yaml`, as
+   `opencode-host:threatListId`, and commit it:
+
+   ```sh
+   aws route53resolver list-firewall-domain-lists --region us-east-2 --output text \
+     --query "FirewallDomainLists[?Name=='AWSManagedDomainsAggregateThreatList'].Id"
+   ```
+
+6. From this directory, inside `devenv shell`, create the stack, then commit
    the encryption salt it adds to `Pulumi.dev.yaml`:
 
    ```sh
    scripts/pulumi stack init dev
    ```
 
-6. Read the preview, then apply it:
+7. Read the preview, then apply it:
 
    ```sh
    moon run opencode-host:preview
    moon run opencode-host:up
    ```
 
-7. Open the email from AWS and confirm the subscription. No alert arrives
+8. Open the email from AWS and confirm the subscription. No alert arrives
    until then.
 
 The [obsidian-sync README](../obsidian-sync/README.md#use) describes
@@ -204,9 +215,68 @@ alarm states in the CloudWatch console.
 - `cpu-credits-low` fires once, then clears.
 - Each host alarm sends one "OK" email when its first healthy data arrives,
   although nothing was wrong. AWS counts that as the end of a problem.
-  `status-check-failed` does so within minutes; the `CWAgent` ones once the host
-  sends their metrics. Until then, all but `opencode-down` show insufficient
-  data and send nothing.
+  `status-check-failed` and `dns-blocked` do so within minutes; the `CWAgent`
+  ones once the host sends their metrics. Until then, those but `opencode-down`
+  show insufficient data and send nothing.
+
+## DNS blocking
+
+Lookups of known threat domains and of tunnel services answer "no such name",
+and `dns-blocked` emails when the first one happens and about an hour after the
+last. AWS keeps the threat list; the tunnel services are in `dns-firewall.ts`.
+This is a second layer: it sees only names, and only those asked of AWS's
+resolver. The approved-sites list in nix-config is the main control.
+
+**Keep "Override DNS servers" off in Tailscale.** With a global nameserver set,
+it would send the host's lookups there instead, past this blocking. MagicDNS
+alone is fine.
+
+**Which list matched?** In the CloudWatch console, open Metrics, Route 53 VPC
+Resolver, and graph `FirewallRuleQueryVolume` for both lists. The one whose ID
+is `threatListId` in `Pulumi.dev.yaml` is the threat list; the other is the
+tunnel services. AWS doesn't record the name, so look in the host's logs for
+what ran at that time.
+
+**Is an approved site blocked by AWS's list?** Ask the Owner to decide. An
+`ALLOW` rule would let the site through, but the alarm counts every match, so
+each lookup of that site would set it off.
+
+**Do all lookups fail?** If DNS Firewall itself fails, AWS refuses every lookup
+from the host (`SERVFAIL`). OpenCode, Tailscale and Session Manager can then all
+fail to make new connections at once. `dns-blocked` stays quiet, but
+`opencode-down` should fire, because the heartbeat can't be sent, while the EC2
+console shows a healthy instance. The way out is to let lookups through
+unchecked, which is an **Operation**:
+
+```sh
+vpc="$(aws ec2 describe-vpcs --region us-east-2 \
+  --filters Name=tag:Name,Values=opencode-host --query 'Vpcs[].VpcId' --output text)"
+aws route53resolver update-firewall-config --region us-east-2 \
+  --resource-id "$vpc" --firewall-fail-open ENABLED
+```
+
+Or edit the VPC under "VPCs" in the
+[VPC Resolver console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-vpc-configuration.html).
+Once AWS has recovered, run the second command again with `DISABLED`. Pulumi
+doesn't manage this setting, so the drift check won't remind you.
+
+**Add a tunnel service** to `tunnelDomains`, with the page that names its
+domains. Subdomains are included.
+
+**Test it on the host.** This is an **Operation**, because it sends an alert.
+Never open a tunnel to test this. Use AWS's test domain, which prints `1.2.3.4`
+if it isn't blocked and nothing if it is:
+
+```sh
+getent hosts controldomain1.aggregatelist.firewall.route53resolver.us-east-1.amazonaws.com
+```
+
+**Cost:** about USD 0.12 a month, plus USD 0.60 per million lookups, so well
+under USD 1 at 10 lookups a minute. That is USD 0.0005 for each entry in the
+tunnel list, two per domain, and USD 0.10 for the alarm. AWS's own list is free.
+Prices for `us-east-2` on 2026-12-31, from
+[Route 53](https://aws.amazon.com/route53/pricing/) and
+[CloudWatch](https://aws.amazon.com/cloudwatch/pricing/).
 
 ## The host's first secrets
 
