@@ -24,8 +24,9 @@ skill calls, and the revised child-ticket template. Keep the single-ticket
 workflow rather than importing `implement-spec`, setup, routers, hooks, or
 installer metadata.
 
-Selected changes through [`558baad362af1352fb24c7998d758ba15ed8d581`][adopted]
-were then adopted on top of that revision:
+Upstream is reviewed through
+[`558baad362af1352fb24c7998d758ba15ed8d581`][adopted]. These changes from that
+range were adopted on top of the copies:
 
 - `tdd`: the mock-drift anti-pattern.
 - `implement`: fetch a ticket's spec along with the ticket, and load `tdd`
@@ -35,15 +36,20 @@ were then adopted on top of that revision:
   ends only when every fact is looked up.
 - `domain-modeling`: qualify a generic noun that would mean two things.
 
-Two other changes in that range were reviewed and not adopted: `code-review`
-of uncommitted work, which conflicts with the fixed-revision
-[review contract](bounded-review.md), and deleting a superseded ADR, because
-the [domain guide](domain.md) marks it superseded instead.
+The other five changes in that range were reviewed and not adopted. Two were
+declined: `code-review` of uncommitted work, which conflicts with the
+fixed-revision [review contract](bounded-review.md), and deleting a superseded
+ADR, because the [domain guide](domain.md) marks it superseded instead. Three
+touch lines the local copies had already replaced, so they do not apply:
+`implement` reviewing every commit of the session and committing fixes on top
+(the local hand-off already sets that order), a bounded-context link in
+`domain-modeling`, and `retro` wording about a `writing-for-agents` style
+guide the local copy does not load.
 
 | Local directory | Upstream directory (same name) | Local delta or dependency |
 | --- | --- | --- |
 | `grill-with-docs` | `skills/engineering` | Read the domain guide; loads `grilling` and `domain-modeling`. |
-| `grilling` | `skills/productivity` | Upstream interview rounds; optional read-only exploration via the runtime. |
+| `grilling` | `skills/productivity` | Unchanged from upstream; fact lookups use the runtime's sub-agents. |
 | `domain-modeling` | `skills/engineering` | Single context; includes `GLOSSARY-FORMAT.md` and `ADR-FORMAT.md`. |
 | `to-spec` | `skills/engineering` | Issue tracker, domain, and label guides; approval before publication. |
 | `to-tickets` | `skills/engineering` | Linear workflow; repo guide owns project selection, parent, blockers, and labels. |
@@ -78,22 +84,24 @@ diff -u .opencode/skills/LICENSE "$source_dir/LICENSE"
 ```
 
 Repeat the directory comparison for each selection in the table, including
-supporting files. Review upstream changes against the vendored provenance
-revision so existing local adaptations are not mistaken for new upstream work.
+supporting files. The provenance section above records the revision upstream
+is fully reviewed through, so the next review covers only upstream changes
+after it. Comparing against that revision keeps earlier decisions from being
+repeated and local adaptations from being mistaken for new upstream work.
 The source pin is a review candidate, not the provenance of the vendored
 copies: refreshing it does not install or change any OpenCode skills. If
 adopting selected changes, preserve local workflow boundaries, record the
-actual vendored provenance, and rerun the Check below. Do not run a global
-installer.
+actual vendored provenance and the new reviewed-through revision, and rerun
+the Check below. Do not run a global installer.
 
 ## Clean-clone Check
 
-Run from the source checkout with Bash, Git, OpenCode v2.3.0, `curl`, and
-`jq`. OpenCode
-v2.3.0 does not expose `debug skill`; use the [Skill API][api] via the
-CLI's private loopback server. The isolated HOME and XDG directories
-exclude globally installed skills and credentials. This lists definitions;
-it does not invoke a model or publish anything.
+Run from the source checkout with Bash, Git, OpenCode v2.3.0 or later (last
+run with v2.6.7), `curl`, and `jq`. The OpenCode CLI has no `debug skill`
+subcommand; use the [Skill API][api] via the CLI's private loopback server.
+The isolated HOME and XDG directories exclude globally installed skills and
+credentials. This lists definitions; it does not invoke a model or publish
+anything.
 
 ```bash
 (
