@@ -1,8 +1,8 @@
 # opencode-host
 
 Pulumi program (TypeScript) for the AWS side of the **Remote host**: its
-network, instance, role and daily snapshots. nix-config owns everything inside
-the operating system. See the
+network, instance, role, daily snapshots and email alerts. nix-config owns
+everything inside the operating system. See the
 [design](../../docs/designs/opencode-remote-host.md) and ADRs
 [0007](../../docs/adr/0007-run-opencode-on-an-always-on-ec2-instance.md),
 [0008](../../docs/adr/0008-no-inbound-access-to-the-remote-host.md) and
@@ -19,6 +19,8 @@ flowchart LR
   Host -->|"outbound only"| Internet
   DLM["Data Lifecycle Manager"] -->|"daily, kept 7 days"| Snapshots[("Snapshots")]
   Host -.-> Snapshots
+  Host -.->|"metrics"| Alarms["CloudWatch alarms"]
+  Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
@@ -54,6 +56,36 @@ Alarms, budgets and the like each get their own module:
 | `calls with no mock: <token>`                  | Add the token to `calls` in `test/run-dev.ts`, with an invented result       |
 | `1Password item … has no "<label>"`            | Add the label to `settingsItem` in `test/run-dev.ts`, with an invented value |
 
+### Send an alert
+
+`alerts.ts` owns the topic. A CloudWatch alarm needs only
+`alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email. Any
+other AWS service also needs permission, added in your module:
+
+```ts
+import * as AWS from "@pulumi/aws";
+import { allowAlertPublisher } from "./alerts";
+
+const accountId = AWS.getCallerIdentityOutput().accountId;
+
+allowAlertPublisher({
+  sid: "Budgets", // unique, letters and digits
+  service: "budgets.amazonaws.com",
+  condition: { StringEquals: { "aws:SourceAccount": accountId } },
+});
+```
+
+Send to `alertTopic.arn`, which `alerts.ts` also exports.
+
+A topic has one access policy. `index.ts` writes it after importing every
+module, so your module never edits it. Give a `condition` wherever the service
+supports one.
+AWS's older documentation says EventBridge rules don't, so check before adding
+one there.
+
+Alarms on the `CWAgent` and `AWS/EC2` namespaces must use a metric name from
+MIT-262's table, which `host-alarms.test.ts` holds.
+
 ## Private values
 
 This repository is public. Private values live in the 1Password item
@@ -65,6 +97,7 @@ a Tailscale address or an SSH key.
 | Field            | Used for                                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------------------- |
 | `ssh public key` | The instance's key pair: the PC's **public** key. Don't change it after the first `up`; see below |
+| `alert email`    | The one address that receives alerts                                                              |
 
 A new key would replace the key pair and so the instance, which `protect`
 refuses. Add further keys through nix-config.
@@ -93,9 +126,34 @@ gates H1 (cost) and H10 (1Password recovery) come first.
    moon run opencode-host:up
    ```
 
+5. Open the email from AWS and confirm the subscription. No alert arrives
+   until then.
+
 The [obsidian-sync README](../obsidian-sync/README.md#use) describes
 `scripts/pulumi` and the `preview`, `up` and `outputs` tasks, which all the
 Pulumi projects share.
+
+## Alerts
+
+Each host alarm emails when its problem starts and when it ends. The email says
+what is wrong and what to do first. A test email arrives every Monday at 15:00
+UTC; if one doesn't, alerts are broken. To send one now, which is an **Operation**:
+
+```sh
+aws cloudwatch set-alarm-state --region us-east-2 \
+  --alarm-name opencode-host-alert-test --state-value ALARM --state-reason test
+```
+
+Expected after a first deployment. Emails sent before you confirm the
+subscription are lost, so also check the alarm states in the CloudWatch console.
+
+- `opencode-down` fires until the host sends its heartbeat.
+- `cpu-credits-low` fires once, then clears.
+- Each host alarm sends one "OK" email when its first healthy data arrives,
+  although nothing was wrong. AWS counts that as the end of a problem.
+  `status-check-failed` does so within minutes; the `CWAgent` ones once the host
+  sends their metrics. Until then, all but
+  `opencode-down` show insufficient data and send nothing.
 
 ## Change it
 
