@@ -261,7 +261,7 @@ Two decisions are still open; see [Open decisions](#open-decisions). Recorded by
 |---|---|---|
 | Hosting | Always-on EC2 instance, Tailscale-only, separate from the vault MCP project | 2026-12-04 |
 | Region | `us-east-2`, the only Region where the account's SCP permits EC2 (`us-east-1`, `us-west-2` and `eu-west-1` are denied, verified 2026-12-21). It is also the vault bucket's Region, and instance rates match `us-east-1`. Supersedes the 2026-12-07 choice of `us-east-1`. | 2026-12-07, 2026-12-28 |
-| Instance | x86 `t3.micro` to start; resize to `t3.small` or `t3.medium` if the memory alarm fires | 2026-12-07, 2026-12-21 |
+| Instance | x86 `t3.micro` to start. If the memory test fails there, or the memory alarm fires later, use the smallest of `t3.small` and `t3.medium` that works. No protection is dropped to fit a smaller size, and a bigger size gets its own cost approval | 2026-12-07, 2026-12-21, 2026-12-31 |
 | Operating system | NixOS: nix-config's `cloud-vm` host plus `hardware-aws.nix`; stays in nix-config, not moved to this repository | 2026-12-07, 2026-12-31 |
 | Egress | Public IPv4, no inbound rules, no NAT gateway | 2026-12-07 |
 | Admin access | Tailscale SSH; Session Manager break-glass | 2026-12-07 |
@@ -284,6 +284,7 @@ Two decisions are still open; see [Open decisions](#open-decisions). Recorded by
 | Connected tools | Context7 and web search, then accounts added one at a time for automations; no Robinhood or bank accounts for now | 2026-12-31 |
 | GitHub access | Agents may use the host's GitHub token, and may open pull requests with `gh`, in the repositories the Owner chose | 2026-12-31 |
 | Same way of working as the PC | The host uses the PC's agents, skills, commands and instructions, from one source in nix-config; the PC's plugins, connected tools, permissions and model setup are not copied | 2026-12-31 |
+| Host packages | Every package on the host is installed declaratively with Nix, never by hand or by a script. `gh` is one of them | 2026-12-31 |
 | AWS account plan | Stay on the free plan; upgrade by 2027-05-01; don't activate advanced features | 2026-12-31 |
 | Restore rehearsal | Required once | 2026-12-07 |
 | Savings Plan | Not now; revisit after one to two months | 2026-12-07 |

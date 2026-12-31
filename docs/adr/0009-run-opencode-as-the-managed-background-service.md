@@ -9,7 +9,7 @@ The host runs OpenCode's background service under systemd. It listens on localho
 
 Update 2026-12-31: this ADR originally said a plain `opencode serve` cannot pair, and bound the service to the Tailscale IP. Local tests on v2.6.7 showed that `opencode serve` can issue working pairing links, but the decision stands for another reason. With `opencode serve`, an ordinary `opencode` command on the host can start a second server on the same data, and [two servers can then drive the same chat](https://github.com/anomalyco/opencode/issues/51213). With the background service, commands reuse the running server.
 
-Update 2026-12-31: this ADR also said `remote false`. That is an older format in v2.6.7, where remote access is off when `service.json` has no `remote` key (read in source, not run). The [design](../designs/opencode-remote-host.md#opencode-service) has the detail.
+Update 2026-12-31: this ADR also said `remote false`. v2.6.7 treats that as an older format: remote access is off when `service.json` has no `remote` key (read in source, not run). The [design](../designs/opencode-remote-host.md#opencode-service) has the detail.
 
 ## Consequences
 
