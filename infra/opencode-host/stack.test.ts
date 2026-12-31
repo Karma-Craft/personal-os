@@ -16,6 +16,14 @@ const resources: Record<string, string[]> = {
     "aws:sns/topicPolicy:TopicPolicy::opencode-host-alerts",
     "aws:sns/topicSubscription:TopicSubscription::opencode-host-alerts",
   ],
+  "audit-trail": [
+    "aws:cloudtrail/trail:Trail::opencode-host-trail",
+    "aws:s3/bucket:Bucket::opencode-host-trail",
+    "aws:s3/bucketLifecycleConfiguration:BucketLifecycleConfiguration::opencode-host-trail",
+    "aws:s3/bucketPolicy:BucketPolicy::opencode-host-trail",
+    "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock::opencode-host-trail",
+    "aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration::opencode-host-trail",
+  ],
   host: ["aws:ec2/instance:Instance::opencode-host", "aws:ec2/keyPair:KeyPair::opencode-host"],
   "host-alarms": [
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-automation-problems",

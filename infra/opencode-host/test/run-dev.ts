@@ -50,6 +50,7 @@ export function runDevModule<T>(
         "aws:ec2/keyPair:KeyPair": () => ({ state: { keyName: "key-mock" } }),
         // 192.0.2.0/24 is reserved for documentation.
         "aws:ec2/instance:Instance": () => ({ state: { publicIp: "192.0.2.1" } }),
+        "aws:s3/bucket:Bucket": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
         "aws:sns/topic:Topic": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
         "aws:cloudwatch/metricAlarm:MetricAlarm": ({ name }) => ({
           state: { arn: `arn of ${name}` },
