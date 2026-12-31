@@ -40,8 +40,8 @@ preview first.
 - The AWS CLI, signed in with `aws login`.
 - The 1Password desktop app, unlocked, with its CLI integration on, and the
   1Password CLI (`op`). [`scripts/pulumi`](scripts/pulumi) reads this project's
-  passphrase from the "Cloud Services" vault for the one command it runs. The
-  top-level `passphraseItem` in `Pulumi.yaml` names the item; see
+  Pulumi passphrase from the "Cloud Services" vault for the one command it
+  runs. The top-level `passphraseItem` in `Pulumi.yaml` names the item; see
   [Name the passphrase item](#name-the-passphrase-item). The script signs `op`
   in to the account named by `onepassword:account` in `Pulumi.yaml`, the same
   one the 1Password provider uses, so no token or exported variable is needed.
@@ -102,9 +102,10 @@ passphraseItem: pulumi-passphrase-personal-os
 Without it, or if it isn't one unquoted title of letters, digits, `.`, `_` or
 `-`, `scripts/pulumi` stops before it calls `op` or Pulumi. It never falls back
 to another project's passphrase. `obsidian-sync` and `obsidian-backup` share
-`pulumi-passphrase-personal-os`; give any new project its own item, so a leaked
-passphrase can't unlock another project's state. Don't change the item of a
-project that already has a stack: the stack's secrets would become unreadable.
+`pulumi-passphrase-personal-os`. Give any new project its own item, so a leaked
+passphrase can't decrypt another project's stack secrets; the tests fail if it
+reuses one. Don't change the item of a project that already has a stack: the
+stack's secrets would become unreadable.
 
 ## Connect LiveSync
 

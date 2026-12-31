@@ -39,8 +39,8 @@ args=("$@")
 passphrase_item="$(sed -n -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//' \
   -e 's/^passphraseItem:[[:space:]]*//p' "$project_dir/Pulumi.yaml")"
 [[ -n "$passphrase_item" ]] ||
-  die 78 "passphraseItem is missing from $project_dir/Pulumi.yaml. Set it to the title" \
-    "of the '$passphrase_vault' 1Password item that holds this project's passphrase."
+  die 78 "top-level passphraseItem is missing from $project_dir/Pulumi.yaml. Set it to" \
+    "the title of the '$passphrase_vault' 1Password item that holds this project's passphrase."
 # Anything else, such as a slash, could point at a different item or field.
 [[ "$passphrase_item" =~ ^[A-Za-z0-9._-]+$ ]] ||
   die 78 "passphraseItem must be one unquoted item title of letters, digits, '.', '_'" \
