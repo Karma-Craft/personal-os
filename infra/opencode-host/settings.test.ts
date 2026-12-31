@@ -16,6 +16,7 @@ describe("a missing setting", () => {
   it.each([
     ["the item has no sections", undefined],
     ["the section has another name", [{ id: "", label: "other", fields: [field] }]],
+    ["the section has no fields", [{ id: "", label: "settings" }]],
     ["the field is empty", [{ id: "", label: "settings", fields: [{ ...field, value: "" }] }]],
   ])("is named in the error when %s", (_, sections) => {
     expect(() => settings.findSetting(sections, "ssh public key")).toThrow(
