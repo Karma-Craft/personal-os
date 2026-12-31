@@ -26,3 +26,9 @@ tasks:
     command: 'bun run test'
     options:
       cache: false
+  # scripts/change-report.sh runs this in a throwaway copy, to see which lines
+  # the tests run. No hook runs it directly.
+  coverage:
+    command: 'bun run test --coverage --coverage.reporter=lcovonly --coverage.reportsDirectory=.cache/coverage'
+    options:
+      cache: false

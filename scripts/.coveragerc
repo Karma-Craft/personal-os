@@ -1,0 +1,8 @@
+[run]
+patch = subprocess
+parallel = true
+source = .
+data_file = .cache/coverage/data
+
+[lcov]
+output = .cache/coverage/lcov.info

@@ -19,3 +19,9 @@ tasks:
       - 'tests/**/*.py'
     options:
       cache: false
+  # For scripts/change-report.sh, whose `reports` devenv profile has coverage.py.
+  # .coveragerc measures the helper in the subprocesses that its tests start.
+  coverage:
+    script: 'coverage run -m unittest discover -s tests && coverage combine && coverage lcov'
+    options:
+      cache: false

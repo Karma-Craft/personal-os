@@ -1,0 +1,12 @@
+{
+  "name": "change-report",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "oxfmt --check .",
+    "format:fix": "oxfmt .",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}
