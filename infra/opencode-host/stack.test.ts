@@ -1,34 +1,51 @@
-// Fails on any resource or output no concern planned. Each concern lists its
-// own in `<concern>.expected.ts`, so adding one never edits a shared list.
-import { readdirSync } from "node:fs";
-import * as Path from "node:path";
+// Fails on any resource or output that isn't listed here, so nothing unplanned
+// ships. Add a concern's resources under its own key, in alphabetical order.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type DevStack, runDev } from "./test/run-dev";
 
-interface Expected {
-  /** Every resource the concern registers, as `type::name`. */
-  resources: string[];
-  /** Every stack output the concern adds to index.ts. */
-  outputs: string[];
-}
+// Every resource, as `type::name`, by the module that registers it.
+const resources: Record<string, string[]> = {
+  host: ["aws:ec2/instance:Instance::opencode-host", "aws:ec2/keyPair:KeyPair::opencode-host"],
+  "instance-role": [
+    "aws:iam/instanceProfile:InstanceProfile::opencode-host",
+    "aws:iam/role:Role::opencode-host",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host",
+  ],
+  network: [
+    "aws:ec2/internetGateway:InternetGateway::opencode-host",
+    "aws:ec2/routeTable:RouteTable::opencode-host",
+    "aws:ec2/routeTableAssociation:RouteTableAssociation::opencode-host",
+    "aws:ec2/securityGroup:SecurityGroup::opencode-host",
+    "aws:ec2/subnet:Subnet::opencode-host",
+    "aws:ec2/vpc:Vpc::opencode-host",
+  ],
+  "region-defaults": [
+    "aws:ebs/encryptionByDefault:EncryptionByDefault::opencode-host",
+    "aws:ebs/snapshotBlockPublicAccess:SnapshotBlockPublicAccess::opencode-host",
+    "aws:ec2/imageBlockPublicAccess:ImageBlockPublicAccess::opencode-host",
+  ],
+  snapshots: [
+    "aws:dlm/lifecyclePolicy:LifecyclePolicy::opencode-host",
+    "aws:iam/role:Role::opencode-host-snapshots",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host-snapshots",
+  ],
+};
+
+// Every stack output exported by index.ts.
+const outputs = ["instanceId", "publicIp"];
 
 let stack: DevStack;
-let expected: Expected[];
 
 beforeAll(async () => {
   stack = await runDev();
-  const files = readdirSync(__dirname).filter((file) => file.endsWith(".expected.ts"));
-  expected = await Promise.all(files.map((file) => import(Path.join(__dirname, file))));
 });
 
 describe("stack", () => {
-  it("registers exactly the resources the concerns expect", () => {
-    expect(stack.keys()).toEqual(expected.flatMap(({ resources }) => resources).toSorted());
+  it("registers exactly the listed resources", () => {
+    expect(stack.keys()).toEqual(Object.values(resources).flat().toSorted());
   });
 
-  it("exports exactly the outputs the concerns expect", () => {
-    expect(Object.keys(stack.program).toSorted()).toEqual(
-      expected.flatMap(({ outputs }) => outputs).toSorted(),
-    );
+  it("exports exactly the listed outputs", () => {
+    expect(Object.keys(stack.program).toSorted()).toEqual(outputs.toSorted());
   });
 });

@@ -1,5 +1,7 @@
-// One module per concern. Each registers its resources when imported, and its
-// `<concern>.expected.ts` lists them and any outputs it adds here.
+// Every concern of the stack, one module each. A module registers its resources
+// when imported; stack.test.ts lists them all.
+import "./instance-role";
+import "./network";
 import "./region-defaults";
 import "./snapshots";
 
