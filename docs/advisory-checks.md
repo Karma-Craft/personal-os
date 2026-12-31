@@ -1,134 +1,85 @@
-# Local advisory reports
+# Change report
 
-The devenv pins [Crapper](https://github.com/unclebob/crapper),
-[Dryer](https://github.com/unclebob/dryer), and
-[Mutator](https://github.com/unclebob/mutator) by source revision. Nix supplies
-the parser bundle and the Crapper module that Mutator imports. The packages
-remove Crapper and Dryer's runtime parser download and skip the upstream
-virtualenv installers. Bootstrap may need network access; the fixture Checks
-then run without dependency installs, downloads, models, or live services.
-They are advisory, not gates. The default devenv shell does not include
-the report tools or fixture runtime. The pinned parser bundle does not
-support Intel macOS (`x86_64-darwin`).
-
-From the repo root, run the fixture's normal tests and all three reports in
-the same temporary copy of its two Python files. The noninteractive shell
-skips interactive CodeGraph setup:
+One command shows weak tests and copied code in what you changed:
 
 ```sh
-devenv --profile reports shell -- bash <<'SH'
-  set -e
-  cd ./fixtures/report-checks
-  fixture=$PWD
-  for path in .metrics .metrics/mutate .metrics/crap.edn .metrics/dry.edn .metrics/mutate/example.edn; do
-    if [ -L "$path" ]; then
-      echo "Refusing symlink report path: $path" >&2
-      exit 1
-    fi
-  done
-  rm -f .metrics/crap.edn .metrics/dry.edn .metrics/mutate/example.edn
-  run=$(mktemp -d)
-  trap 'rm -rf "$run"' EXIT
-  cp example.py test_example.py "$run/"
-  cd "$run"
-  python -m unittest
-  mkdir -p target/coverage/python
-  coverage run --source=. -m unittest
-  coverage lcov -o target/coverage/python/lcov.info
-  test -s target/coverage/python/lcov.info
-  grep -Eq '^SF:(.*/)?example\.py$' target/coverage/python/lcov.info
-  crapper --use-existing-coverage example.py
-  test -s .metrics/crap.edn
-  dryer example.py
-  test -s .metrics/dry.edn
-  mutation_status=0
-  mutator --use-existing-coverage --max-workers 1 \
-    --test-command 'python -m unittest' example.py || mutation_status=$?
-  case "$mutation_status" in
-    0|3) ;;
-    *) exit "$mutation_status" ;;
-  esac
-  test -s .metrics/mutate/example.edn
-  mkdir -p "$fixture/.metrics/mutate"
-  cp .metrics/crap.edn .metrics/dry.edn "$fixture/.metrics/"
-  cp .metrics/mutate/example.edn "$fixture/.metrics/mutate/"
-SH
+scripts/change-report.sh          # since this branch left origin/main
+scripts/change-report.sh <base>   # since it left another branch or commit
 ```
 
-Crapper and Mutator can also read `coverage/**/lcov.info`. The temporary
-copy isolates them from stale coverage and Mutator's prior outcomes without
-deleting any existing fixture coverage. Use `--use-existing-coverage` with
-fresh LCOV from the normal tests: automatic coverage can install dependencies,
-and Crapper can still report when coverage fails or is missing. Mutator
-runs the same test command on the unmutated copy and on its workers.
+It reports on the commit at `HEAD`, not on uncommitted edits. The pre-push hook
+runs it after the Checks pass, and code reviews use the same output.
 
-The recipe rejects symlink report directories and files before clearing anything.
-Do not run it concurrently with changes to those paths. It clears only the three
-old report files and copies back fresh, nonempty reports only after all three
-tools finish successfully. Mutator's
-exit `3` means a mutant survived, not a failed Check; exit `2` means the
-baseline or worker setup failed. A missing snapshot (including when no source
-files are found despite exit `0`) is a failed run. Inspect `crap.edn`,
-`dry.edn`, and `mutate/example.edn` under `fixtures/report-checks/.metrics/`
-only after the recipe succeeds. Do not commit reports.
+| Tool                                             | Finds                                 | What to do                                 |
+| ------------------------------------------------ | ------------------------------------- | ------------------------------------------ |
+| [Crapper](https://github.com/unclebob/crapper)   | Complex functions with few tests      | Simplify the function or test it           |
+| [Mutator](https://github.com/unclebob/mutator)   | Changes to the code no test notices   | Add a test that fails with that change     |
+| [Dryer](https://github.com/unclebob/dryer)       | Functions that look like another one  | Share the code if both should change together |
 
-`risk` is deliberately complex and barely tested; `invoice` and `receipt`
-are deliberate duplicates. A standards reviewer should inspect the source and
-tests: CRAP combines complexity and coverage, not correctness, and Dryer
-reports structural candidates, not necessarily inappropriate duplication.
-Mutator changes `example.py:5` in isolation: removing the unary `-` in
-`-value > 0` is killed because the test for `risk(-1)` fails. Changing `>` to
-`>=` survives because the test never checks `risk(0)`. A survivor can point to
-a missing assertion or be equivalent to the original; sites on uncovered
-lines are not run and are not survivors. Review the changes, not just the score.
-When comparing runs, ignore Mutator's `:tested-at` timestamp.
+Give each finding one answer in the pull request: fixed, test added, or accepted
+with a reason. Accepting is normal. A change can survive because it makes no
+difference, and two similar functions can have different reasons to change. No
+score is a pass mark.
 
-## Rust coverage Check
+## What it does to a push
 
-From the root of a fresh, disposable checkout of a trusted revision, use
-the tools pinned by `devenv.lock`. The `vault-access` tests use synthetic
-paths and do not need a vault, credentials, or AWS. Review the code, tests,
-dependencies, and build and Cargo configuration before running changed
-revisions. Use a trusted host and an environment without live data or
-credentials. The checkout is not a sandbox: Cargo can inherit environment
-and configuration from outside it, and `--offline` only restricts Cargo's
-network access, not code it runs. Devenv bootstrap may still download packages.
+| `Change report` line     | Meaning                                                       | Push  |
+| ------------------------ | ------------------------------------------------------------- | ----- |
+| `Change report for …`    | Everything was checked. Findings, if any, are listed.         | Goes on |
+| `INCOMPLETE`             | The time ran out, or the code can't be tested, for example without a `coverage` task. It names what wasn't checked. | Goes on |
+| `FAILED`                 | A tool or the tests could not run. It says what to fix.       | Stops |
+| `SKIPPED`                | You set the limit to 0.                                       | Goes on |
+
+`CHANGE_REPORT_SECONDS` is the only setting: the time limit, 60 by default.
 
 ```sh
-devenv --profile reports shell -- bash <<'SH'
-  set -e
-  cd apps/vault-access
-  mkdir -p target/coverage/rust
-  LLVM_COV="$(command -v llvm-cov)" LLVM_PROFDATA="$(command -v llvm-profdata)" \
-    cargo llvm-cov --offline --locked --lcov --output-path target/coverage/rust/lcov.info
-SH
+CHANGE_REPORT_SECONDS=300 scripts/change-report.sh   # finish a large change
+CHANGE_REPORT_SECONDS=0 git push                     # skip only the report
 ```
 
-Inspect `apps/vault-access/target/coverage/rust/lcov.info` in the disposable
-checkout after a successful run. For a terminal summary instead, omit
-`--lcov --output-path target/coverage/rust/lcov.info`. This workflow does not
-allowlist or hash inputs, reject symlinks, clear the environment, filter or
-validate LCOV records, or check advisory tool outputs. Do not commit reports.
+The full reports are in `.cache/change-reports/<commit>/`, which Git ignores. Each
+run gets its own folder there, so a short run never replaces a complete one.
+`summary.txt` has every finding and the whole output of what failed; the terminal
+shows the worst ten per tool and the last lines.
 
-Crapper, Dryer, and Mutator are optional, not part of the coverage Check.
-No score is a gate.
+## What it covers
 
-For mutation testing, run `moon run vault-access:mutate`;
-[`apps/vault-access/scripts/mutate.sh`](../apps/vault-access/scripts/mutate.sh)
-is the procedure. It works on a throwaway copy of the crate and copies the
-report to `apps/vault-access/target/mutation/`. Mutator exit `3` means a
-survivor, which the script reports without failing the task; exit `2` signals
-a baseline or worker failure and fails the task. A killed mutant may have
-failed to compile rather than failed an assertion.
+TypeScript, Python and Rust functions. It can't read shell or Nix, and top-level
+code isn't in a function. The tools also skip tests inside a Rust source file
+(`mod tests`), and Mutator skips folders with names such as `build` and `dist`.
+The Pulumi projects are mostly top-level declarations,
+so for them it says little: rely on their mock tests.
 
-To investigate `src/lib.rs` with Crapper and Dryer, run them from
-`apps/vault-access` inside the same reports profile, after generating fresh
-LCOV for Crapper:
+## Add a project
+
+A project with the `bun` tag needs nothing. Any other needs a `test` task and one
+`coverage` task in its `moon.yml` that runs the tests and writes LCOV to
+`.cache/coverage/lcov.info`. Copy it from
+[`vault-access`](../apps/vault-access/moon.yml) (Rust) or
+[`scripts`](../scripts/moon.yml) (Python). The report runs only these two tasks,
+not their `deps`. To try the new one, with the tools it needs:
 
 ```sh
-crapper --use-existing-coverage src/lib.rs
-dryer src/lib.rs
+devenv --profile reports shell -- moon run <project>:coverage
 ```
 
-Inspect the Crapper and Dryer reports in `.metrics` in the disposable checkout,
-then discard the checkout.
+## How it works
+
+[`scripts/change-report/`](../scripts/change-report/change-report.ts) holds the
+code. Its tests run the real tools on throwaway repositories:
+`moon run change-report:test`.
+
+- It works in temporary copies of the commit and deletes them, also after Ctrl-C.
+  Installed packages come from your checkout. It installs and downloads nothing.
+- Each change that Mutator tries runs in a full copy. Mutator's own symlinked
+  copies made some tests run the original file, so every change looked unnoticed.
+- It runs a project's own tests, so it is as safe as that project's `test` Check.
+  At most one test run per four cores, and per 4 GB of memory, goes at a time.
+  Tests that fail run once more on their own, in case the machine was busy.
+- The tools are pinned in the `reports` devenv profile, which the command enters
+  itself. `moon run change-report:test` downloads them when they are missing. They
+  don't support Intel Macs.
+- A process that a test starts in its own session and never stops stays running,
+  as it does after `moon run :test`.
+- If the disk fills while Mutator runs the tests, their failures count as
+  noticed changes. Free space and run the report again.

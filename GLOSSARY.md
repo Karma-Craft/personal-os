@@ -12,6 +12,10 @@ _Avoid_: Operation, live action
 An explicitly invoked action that deploys, publishes, delivers, or mutates live systems or real personal data; it is never a dependency of a **Check**.
 _Avoid_: Check, verification
 
+**Change report**:
+What Crapper, Dryer and Mutator say about the functions changed since a base commit. Its findings are advice that each need an answer; it is never a **Gate**.
+_Avoid_: Quality gate, score, lint
+
 **Owner**:
 The single person Personal OS serves and the only one who can approve an **Operation**.
 _Avoid_: User, admin
