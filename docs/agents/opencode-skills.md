@@ -15,14 +15,15 @@ single scoped task; it does not run automatically end to end.
 
 ## Provenance and dependencies
 
-These are reviewed copies from [Matt Pocock's catalog][catalog] at
+The skills in the table below are reviewed copies from
+[Matt Pocock's catalog][catalog] at
 [`255351f0a1d3a3a1b6fcf87200c1110f5e8c5777`][pin], after the
 [`v1.3.2` release][release]. The [MIT notice](../../.opencode/skills/LICENSE) is
 retained verbatim. The catalog and [history][history] favor small composable
-skills: this revision uses `to-spec`, the `GLOSSARY.md` convention, explicit
-skill calls, and the revised child-ticket template. Keep the single-ticket
-workflow rather than importing `implement-spec`, setup, routers, hooks, or
-installer metadata.
+skills: this revision uses `to-spec`, the `GLOSSARY.md` convention, and
+explicit skill calls. Issue bodies come from the local issue template, not
+upstream's spec and ticket templates. Keep the single-ticket workflow rather
+than importing `implement-spec`, setup, routers, hooks, or installer metadata.
 
 Upstream is reviewed through
 [`558baad362af1352fb24c7998d758ba15ed8d581`][adopted]. These changes from that
