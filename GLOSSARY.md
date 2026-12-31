@@ -13,7 +13,7 @@ An explicitly invoked action that deploys, publishes, delivers, or mutates live 
 _Avoid_: Check, verification
 
 **Owner**:
-The single person Personal OS serves and the only one who can approve an **Operation** or an **Edit**.
+The single person Personal OS serves and the only one who can approve an **Operation**.
 _Avoid_: User, admin
 
 ### Vault
@@ -30,25 +30,9 @@ _Avoid_: Production vault, live notes
 A separate, invented vault used to rehearse sync behavior, sharing no storage, keys or passphrase with the **Real vault**.
 _Avoid_: Test vault, staging
 
-**Mirror**:
-A read-only copy of the **Vault** as plain files, kept up to date by sync, which is the only thing the vault server reads in remote use.
-_Avoid_: Vault folder, checkout
-
 **Vault backup**:
 A restic repository in its own S3 bucket, holding at most seven days of plain-file snapshots of the **Real vault**; it is independent of sync, so a bad sync cannot overwrite it.
-_Avoid_: Mirror, sync bucket
-
-**Edit**:
-A proposed create, replace or append on one note, bound to its exact path and bytes, that takes effect only after **Edit approval**.
-_Avoid_: Write, change, patch
-
-**Edit approval**:
-The **Owner**'s explicit, per-**Edit** decision to apply exactly the proposed bytes; approving a plan or a read is never **Edit approval**.
-_Avoid_: Consent, confirmation
-
-**Applied locally**:
-The only success an **Edit** can claim: it took effect on the **Remote host**'s copy of the **Vault**, with no claim that other devices have it.
-_Avoid_: Saved, synced, delivered
+_Avoid_: Sync bucket
 
 ### Rollout
 
