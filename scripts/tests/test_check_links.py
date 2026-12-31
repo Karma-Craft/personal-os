@@ -85,6 +85,23 @@ class CheckLinksTest(unittest.TestCase):
         result = self.check({"a.md": "[x](one.md 'T')\n[y](two.md (T))\n"})
         self.assertBroken(result, "one.md", "two.md")
 
+    def test_indented_inline_backticks_do_not_open_a_fence(self):
+        result = self.check({"a.md": "  ```sh``` is the tag\n[x](gone.md)\n"})
+        self.assertBroken(result, "gone.md")
+        self.assertNotIn("unclosed", result.stderr)
+
+    def test_protocol_relative_links_are_external(self):
+        result = self.check({"a.md": "[x](//x.invalid/y)\n"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_line_number_counts_a_leading_blank_line(self):
+        self.assertBroken(self.check({"a.md": "\n[x](gone.md)\n"}), "a.md:2")
+
+    def test_git_failure_is_not_a_pass(self):
+        self.check({"a.md": "[x](gone.md)\n"})
+        (self.repo / ".git" / "index").write_bytes(b"not an index")
+        self.assertNotEqual(self.run_in_repo(sys.executable, "-I", str(SCRIPT)).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
