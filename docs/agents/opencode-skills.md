@@ -36,15 +36,15 @@ range were adopted on top of the copies:
   ends only when every fact is looked up.
 - `domain-modeling`: qualify a generic noun that would mean two things.
 
-The other five changes in that range were reviewed and not adopted. Two were
-declined: `code-review` of uncommitted work, which conflicts with the
-fixed-revision [review contract](bounded-review.md), and deleting a superseded
-ADR, because the [domain guide](domain.md) marks it superseded instead. Three
-touch lines the local copies had already replaced, so they do not apply:
-`implement` reviewing every commit of the session and committing fixes on top
-(the local hand-off already sets that order), a bounded-context link in
-`domain-modeling`, and `retro` wording about a `writing-for-agents` style
-guide the local copy does not load.
+The other five changes to these skills in that range were reviewed and not
+adopted. Two were declined: `code-review` of uncommitted work, which conflicts
+with the fixed-revision [review contract](bounded-review.md), and deleting a
+superseded ADR, because the [domain guide](domain.md) marks it superseded
+instead. Three touch lines the local copies had already replaced, so they do
+not apply: `implement` reviewing every commit of the session and committing
+fixes on top (the local hand-off already sets that order), a bounded-context
+link in `domain-modeling`, and `retro` wording about a `writing-for-agents`
+style guide the local copy does not load.
 
 | Local directory | Upstream directory (same name) | Local delta or dependency |
 | --- | --- | --- |
