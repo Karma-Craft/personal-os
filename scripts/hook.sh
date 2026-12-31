@@ -36,17 +36,17 @@ case "$hook" in
   pre-commit)
     # Staged and modified: `git commit -a` and `git commit <paths>` stage into a
     # temporary index that Moon's staged status does not see.
-    # Git's variables stay set here (pre-push drops them), including GIT_DIR in
-    # a linked worktree, so a `format` task must not run Git against another
-    # repository.
+    # Git's variables stay set here: GIT_INDEX_FILE names the index being
+    # committed, and without it Git commands would read the old one. GIT_DIR is
+    # also set in a linked worktree, so a `format` task must not run Git against
+    # another repository.
     in_devenv moon run :format --affected=local --status=staged --status=modified --cache off
     ;;
   pre-push)
     # Git exports repo-local variables such as GIT_DIR to hooks (always in a
     # linked worktree). The tests create throwaway repos and would act on this
     # one instead, so drop them; Git rediscovers the repo from the working
-    # directory. pre-commit keeps them because keeping GIT_INDEX_FILE leaves the
-    # commit's own index intact.
+    # directory. pre-commit keeps them; see above.
     # shellcheck disable=SC2046 # one variable name per word is intended
     unset $(git rev-parse --local-env-vars)
     require_clean_tree
