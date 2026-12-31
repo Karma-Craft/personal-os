@@ -16,8 +16,9 @@ if (!threatListId.startsWith("rslvr-fdl-")) {
 }
 
 // Each service's connection hosts and public addresses, from its own
-// documentation or client on 2026-12-31. Microsoft dev tunnels are left out:
-// they share visualstudio.com with GitHub Codespaces.
+// documentation or client on 2026-12-31. These are the services MIT-269 names;
+// it doesn't list others, such as Microsoft dev tunnels. No list is complete:
+// the approved-sites list is the main control.
 const tunnelDomains = [
   // OpenTunnel, behind `opencode pair --remote`: https://github.com/anomalyco/opentunnel
   "opentunnel.xyz",
@@ -45,20 +46,6 @@ const tunnelDomains = [
   // https://serveo.net/llms-full.txt
   "serveo.net",
   "serveousercontent.com",
-  // https://pinggy.io/docs/
-  "pinggy-free.link",
-  "pinggy.io",
-  "pinggy.link",
-  // https://github.com/ekzhang/bore
-  "bore.pub",
-  // https://tunnelmole.com/docs/
-  "tunnelmole.com",
-  "tunnelmole.net",
-  // https://github.com/openziti/zrok
-  "zrok.io",
-  // https://localxpose.io/docs/cli
-  "localxpose.io",
-  "loclx.io",
 ];
 
 const tunnelList = new AWS.route53.ResolverFirewallDomainList("opencode-host-tunnels", {

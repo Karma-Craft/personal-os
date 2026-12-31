@@ -191,7 +191,7 @@ if it isn't blocked and nothing if it is:
 getent hosts controldomain1.aggregatelist.firewall.route53resolver.us-east-1.amazonaws.com
 ```
 
-**Cost:** about USD 0.13 a month, plus USD 0.60 per million lookups, so well
+**Cost:** about USD 0.12 a month, plus USD 0.60 per million lookups, so well
 under USD 1 at 10 lookups a minute. That is USD 0.0005 for each entry in the
 tunnel list, two per domain, and USD 0.10 for the alarm. AWS's own list is free.
 Prices for `us-east-2` on 2026-12-31, from

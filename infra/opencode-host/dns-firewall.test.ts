@@ -12,13 +12,13 @@ const domainListType = "aws:route53/resolverFirewallDomainList:ResolverFirewallD
 const threatListId = "rslvr-fdl-0invented";
 
 let stack: DevStack;
-let blockedDomains: string[];
+let entries: string[];
 
 beforeAll(async () => {
   stack = await runDev({ threatListId });
   const lists = stack.resourcesOfType(domainListType);
   expect(lists).toHaveLength(1);
-  blockedDomains = lists[0].inputs.domains;
+  entries = lists[0].inputs.domains;
 });
 
 describe("the DNS Firewall", () => {
@@ -74,11 +74,12 @@ describe("the threat list ID", () => {
   );
 });
 
-/** AWS's matching: an entry is exact, unless it starts with an asterisk. */
-const isBlocked = (host: string) =>
-  blockedDomains.some((entry) =>
-    entry.startsWith("*") ? host.endsWith(entry.slice(1)) : host === entry,
-  );
+/** The entries that are `domain`, are inside it or contain it. */
+const entriesTouching = (domain: string) =>
+  entries.filter((entry) => {
+    const listed = `.${entry.replace(/^\*\./, "")}`;
+    return listed.endsWith(`.${domain}`) || `.${domain}`.endsWith(listed);
+  });
 
 describe("the tunnel list", () => {
   it.each([
@@ -93,33 +94,8 @@ describe("the tunnel list", () => {
     "localhost.run",
     "serveo.net",
   ])("blocks %s from MIT-269, with its subdomains", (domain) => {
-    expect(isBlocked(domain)).toBe(true);
-    expect(isBlocked(`any.sub.${domain}`)).toBe(true);
-  });
-
-  // From each service's own documentation or client, read on 2026-12-31: a host
-  // of the service itself, then one it gives out.
-  it.each([
-    ["OpenTunnel", "opentunnel.xyz", "name.opentunnel.xyz"],
-    ["Cloudflare quick tunnels", "api.trycloudflare.com", "name.trycloudflare.com"],
-    ["Cloudflare Tunnel", "region1.v2.argotunnel.com", "h2.cftunnel.com"],
-    ["ngrok", "connect.ngrok-agent.com", "name.ngrok-free.dev"],
-    ["ngrok, paid", "connect.us.ngrok-agent.com", "name.ngrok.dev"],
-    ["ngrok, plain HTTP", "crl.ngrok.com", "name.ngrok.pizza"],
-    ["ngrok, custom domain", "crl.ngrok-agent.com", "id.name.ngrok-cname.com"],
-    ["localtunnel", "localtunnel.me", "name.loca.lt"],
-    ["localhost.run", "localhost.run", "name.lhr.life"],
-    ["localhost.run, paid", "localhost.run", "name.lhr.rocks"],
-    ["Serveo", "serveo.net", "name.serveousercontent.com"],
-    ["Pinggy", "free.pinggy.io", "name.run.pinggy-free.link"],
-    ["Pinggy, paid", "pro.pinggy.io", "name.a.pinggy.link"],
-    ["bore", "bore.pub", "bore.pub"],
-    ["Tunnelmole", "service.tunnelmole.com", "name.tunnelmole.net"],
-    ["zrok", "api-v2.zrok.io", "name.shares.zrok.io"],
-    ["LocalXpose", "localxpose.io", "us.loclx.io"],
-  ])("blocks %s", (_, service, address) => {
-    expect(isBlocked(service), service).toBe(true);
-    expect(isBlocked(address), address).toBe(true);
+    // An entry matches only itself, unless it starts with an asterisk.
+    expect(entriesTouching(domain)).toEqual([domain, `*.${domain}`]);
   });
 
   // What the host needs, from each provider's firewall guide or domain list.
@@ -152,24 +128,21 @@ describe("the tunnel list", () => {
         "agilebits.com",
       ],
     ],
+    ["Anthropic", ["api.anthropic.com"]],
     ["npm", ["npmjs.org", "npmjs.com"]],
     ["the Nix cache", ["nixos.org", "fastly.net"]],
   ])("holds no domain of %s, nor a parent of one", (_, needed) => {
-    for (const entry of blockedDomains) {
-      const domain = entry.replace(/^\*\./, "");
-      for (const other of needed) {
-        expect(`.${domain}`.endsWith(`.${other}`), `${entry} is in ${other}`).toBe(false);
-        expect(`.${other}`.endsWith(`.${domain}`), `${entry} contains ${other}`).toBe(false);
-      }
+    for (const domain of needed) {
+      expect(entriesTouching(domain), domain).toEqual([]);
     }
   });
 
   it("holds only entries AWS accepts, each once", () => {
     // API_route53resolver_UpdateFirewallDomains and "Managing your own domain lists".
-    for (const entry of blockedDomains) {
+    for (const entry of entries) {
       expect(entry).toMatch(/^(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+$/);
     }
-    expect(new Set(blockedDomains).size).toBe(blockedDomains.length);
+    expect(new Set(entries).size).toBe(entries.length);
   });
 });
 
