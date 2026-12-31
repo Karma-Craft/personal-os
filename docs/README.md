@@ -62,10 +62,11 @@ See [local advisory reports](advisory-checks.md) for optional fixture Checks.
 The first interactive `devenv shell` in a checkout installs the hooks
 (`scripts/install-hooks.sh`), and `vcs.sync: true` in `.moon/workspace.yml`
 makes every Moon task install or refresh them, including after a hook command
-changes. A fresh clone has no hooks until one of those runs. Moon sets `core.hooksPath` to the checkout's
-`.moon/hooks` directory. They are the repository's only gate: there is no CI.
-Record any existing hook path before you first enter the shell, and do not
-install over custom or legacy file hooks without first migrating them:
+changes. A fresh clone has no hooks until one of those runs. Moon sets
+`core.hooksPath` to the checkout's `.moon/hooks` directory. They are the
+repository's only gate: there is no CI. Record any existing hook path before you
+first enter the shell, and do not install over custom or legacy file hooks
+without first migrating them:
 
 ```sh
 git config --show-origin --show-scope --get-all core.hooksPath
@@ -99,8 +100,9 @@ scripts can't state:
   partial install stops Moon from reinstalling. Run `rm -rf node_modules` and
   retry.
 - **Skipping:** `--no-verify`, a checkout that has not yet run a Moon task or
-  entered an interactive `devenv shell`, or a branch that predates the hooks skips them. Run
-  `moon run :format :lint :test` by hand before merging in those cases.
+  entered an interactive `devenv shell`, or a branch that predates the hooks
+  skips them. Run `moon run :format :lint :test` by hand before merging in those
+  cases.
 
 To opt out, set `vcs.sync: false` and run `moon sync vcs-hooks --clean` while Git
 still points at Moon's hooks. This removes the generated files and unsets the

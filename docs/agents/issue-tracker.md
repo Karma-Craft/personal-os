@@ -14,6 +14,11 @@ Before creating a ticket, search for an existing one, including closed issues.
 Update an existing ticket if appropriate; otherwise create one in the selected
 project.
 
+## Creating issues
+
+Create or rewrite every Linear issue with the `linear-issue` skill, which
+holds the issue template. Issues are assigned to the Owner by default.
+
 ## Child tickets
 
 When splitting an existing issue, publish approved slices in dependency order
@@ -24,5 +29,7 @@ parent unchanged.
 ## Labels
 
 Use the exact names and meanings in [triage-labels.md](triage-labels.md).
-For `/to-tickets`, apply `ready-for-agent` to each approved slice unless
-instructed otherwise. Check the team's available labels before applying them.
+The `linear-issue` skill pulls the team's labels from Linear at creation time
+and verifies each one before applying it; a label is never assumed to exist.
+For `/to-tickets`, apply `ready-for-agent` to each approved slice that passes
+that skill's readiness check, unless instructed otherwise.

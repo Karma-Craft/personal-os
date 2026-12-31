@@ -7,12 +7,13 @@ disable-model-invocation: true
 Implement the work described by the user in the spec or tickets.
 
 Read [version control](../../../docs/agents/version-control.md) before
-branching. If given a ticket reference, fetch it via the
+branching. If given a ticket reference, fetch it (and its spec, if any,
+normally the parent issue) via the
 [Linear tracker guide](../../../docs/agents/issue-tracker.md) and state its title. Ask
 if the reference is ambiguous. Work in an isolated branch or worktree based
 on the intended integration branch.
 
-Call the Skill tool with "tdd" where possible, at pre-agreed seams.
+Before you change behaviour, call the Skill tool with "tdd".
 
 Run the applicable repository [Checks](../../../docs/README.md#checks-operations-and-caching).
 Start with the focused Check and run broader Checks as appropriate; keep
