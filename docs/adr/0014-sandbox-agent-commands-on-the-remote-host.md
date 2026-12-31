@@ -10,7 +10,7 @@ Agents on the host have a shell and outbound internet access, so a confused or p
 1. **Approved-sites list, the main control.** A host firewall lets the OpenCode user, its spare user IDs and the Nix build users out only through a local proxy, which allows approved sites and checks the TLS server name.
 2. **Sandbox plugin, the second layer.** Agent shell commands run under bubblewrap, which hides the server password and OpenCode's own server from them.
 
-OpenCode's web reading therefore opens only approved sites. Web search still works, because its provider is approved. Sites are added as each automation needs them. The host also holds only low-privilege, spend-capped keys, and an alert fires if remote access is switched on.
+OpenCode's web reading therefore opens only approved sites. Web search and Context7 go through a local relay that passes on only searches and documentation questions, because both services can also read any page. Sites are added as each automation needs them. The host also holds only low-privilege, spend-capped keys, and an alert fires if remote access is switched on.
 
 This replaces the 2026-12-30 version of this decision, which relied on the sandbox alone and kept web reading open. A prototype on 2026-12-31 (OpenCode v2.6.7, `opencode-sandbox` commit `ca9f06e`, NixOS in a 1 GiB VM) showed why that isn't enough:
 
@@ -30,7 +30,8 @@ This replaces the 2026-12-30 version of this decision, which relied on the sandb
 
 - An agent can still leak data through an approved site, such as a push to someone else's GitHub repository.
 - Code that escapes the sandbox can read the server password and every login on the host. The planted Git filter has no tested fix.
-- OpenCode's terminals, formatters, plugins and own Git commands run outside the sandbox, and so do remote MCP servers.
+- OpenCode's terminals, formatters, plugins and own Git commands run outside the sandbox, and so do remote MCP servers. Formatters and shell automations are therefore not used on the host.
+- Local programs that work for other users, such as `tailscaled` and `nscd`, could get round a firewall based on user IDs, so the OpenCode user is kept away from them.
 - Each project's own OpenCode configuration is turned off on the host, so automation agents must come from nix-config.
 - With both layers on, agent commands can't download from the Nix cache.
 - The full setup was never tested together. It must pass on the owner's PC before the host exists.
