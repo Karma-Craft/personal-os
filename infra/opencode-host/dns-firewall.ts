@@ -50,7 +50,9 @@ const tunnelDomains = [
 
 const tunnelList = new AWS.route53.ResolverFirewallDomainList("opencode-host-tunnels", {
   // An entry matches only itself; its subdomains need the asterisk.
-  domains: tunnelDomains.flatMap((domain) => [domain, `*.${domain}`]),
+  // AWS stores a final dot; without it here, every preview would show a change:
+  // https://github.com/hashicorp/terraform-provider-aws/issues/23543
+  domains: tunnelDomains.flatMap((domain) => [`${domain}.`, `*.${domain}.`]),
 });
 
 const ruleGroup = new AWS.route53.ResolverFirewallRuleGroup("opencode-host", {});

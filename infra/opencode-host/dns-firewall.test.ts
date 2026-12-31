@@ -12,13 +12,16 @@ const domainListType = "aws:route53/resolverFirewallDomainList:ResolverFirewallD
 const threatListId = "rslvr-fdl-0invented";
 
 let stack: DevStack;
+/** The tunnel list as sent to AWS, then without each entry's final dot. */
+let rawEntries: string[];
 let entries: string[];
 
 beforeAll(async () => {
   stack = await runDev({ threatListId });
   const lists = stack.resourcesOfType(domainListType);
   expect(lists).toHaveLength(1);
-  entries = lists[0].inputs.domains;
+  rawEntries = lists[0].inputs.domains;
+  entries = rawEntries.map((entry) => entry.replace(/\.$/, ""));
 });
 
 describe("the DNS Firewall", () => {
@@ -139,10 +142,11 @@ describe("the tunnel list", () => {
 
   it("holds only entries AWS accepts, each once", () => {
     // API_route53resolver_UpdateFirewallDomains and "Managing your own domain lists".
-    for (const entry of entries) {
-      expect(entry).toMatch(/^(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+$/);
+    for (const entry of rawEntries) {
+      // The final dot is how AWS stores it; without it, every preview shows a change.
+      expect(entry).toMatch(/^(?:\*\.)?(?:[a-z0-9-]+\.){2,}$/);
     }
-    expect(new Set(entries).size).toBe(entries.length);
+    expect(new Set(rawEntries).size).toBe(rawEntries.length);
   });
 });
 
