@@ -4,17 +4,17 @@
 
 ## Outcome
 
-An always-on personal OpenCode server on one AWS EC2 instance in `us-east-1`, reachable only from the owner's Tailscale devices. The owner uses it from anywhere: from the OpenCode iPhone app when the laptops are off, from a browser, or from a macOS or Linux terminal with `opencode --server <url>`. The host is for consulting OpenCode, not heavy work. The owner's Linux PC and MacBook keep running OpenCode locally and do the heavy builds.
+An always-on personal OpenCode server on one AWS EC2 instance in `us-east-2`, reachable only from the owner's Tailscale devices. The owner uses it from anywhere: from the OpenCode iPhone app when the laptops are off, from a browser, or from a macOS or Linux terminal with `opencode --server <url>`. The host is for consulting OpenCode, not heavy work. The owner's Linux PC and MacBook keep running OpenCode locally and do the heavy builds.
 
 One owner, one instance. No high availability and no multi-user support.
 
-The [Obsidian vault MCP server](obsidian-vault-mcp.md) is a separate project; see [Interface with the vault MCP project](#interface-with-the-vault-mcp-project).
+The [Obsidian vault MCP server](obsidian-vault-mcp.md) is a separate project. This host holds no copy of the owner's notes; see [No notes on this host](#no-notes-on-this-host).
 
 ## Non-goals
 
 - **No public endpoint.** Access is only over the tailnet: no public domain, TLS proxy, open port or internet-facing identity provider.
 - **No iOS builds or simulators.** The host runs Linux. Use EAS Build or the office Mac for iOS work.
-- **No vault-specific logic.** Vault sync, the LiveSync CLI and the vault MCP server belong to the vault MCP project.
+- **No Obsidian notes.** The host runs no vault sync and no vault MCP server, and holds no vault keys.
 
 ## Architecture
 
@@ -23,9 +23,9 @@ flowchart LR
   Phone[OpenCode iPhone app] --> TS[Tailscale tailnet]
   Browser[Browser web UI] --> TS
   TUI[opencode --server from macOS/Linux] --> TS
-  TS -->|Tailscale IP only| Svc
+  TS -->|Tailscale Serve, HTTPS| Svc
   subgraph EC2[EC2 instance: no inbound security-group rules]
-    Svc[OpenCode managed background service, bound to Tailscale IP]
+    Svc[OpenCode background service, listening on localhost only]
     Svc --> Repos[Repos and toolchains]
     Svc --> MCP[Project-installed stdio MCP servers]
     Svc --> Data[(OpenCode data and config on encrypted EBS)]
@@ -43,7 +43,7 @@ Rejected alternatives:
 
 ## Instance and cost
 
-An x86 `t3.micro` (2 vCPU, 1 GiB) with a swap file for short memory spikes. 1 GiB is tight for this workload (see [Risks](#risks)): `t3.micro` is a provisional starting size, not a verified fit. If the memory alarm fires repeatedly, resize up the same family, to `t3.small` (2 GiB, USD 15.18/month) and then `t3.medium` (4 GiB, USD 30.37/month); resizing needs a stop and start. `t3.micro` also earns CPU credits at half `t3.small`'s rate (AWS docs, unverified here), so sustained CPU work throttles sooner. x86 matches the owner's PC, which builds the system (see [Operating system](#operating-system)); on ARM, every package missing from the binary cache would build under emulation.
+An x86 `t3.micro` (2 vCPU, 1 GiB) with a swap file for short memory spikes. 1 GiB is tight for this workload (see [Risks](#risks)): `t3.micro` is a provisional starting size, not a verified fit. If the memory alarm fires repeatedly, resize up the same family, to `t3.small` (2 GiB, USD 15.18/month) and then `t3.medium` (4 GiB, USD 30.37/month); resizing needs a stop and start. `t3.micro` also earns CPU credits at half `t3.small`'s rate (AWS docs, unverified here), so sustained CPU work throttles sooner. Set CPU credits to `standard`: T3 defaults to `unlimited`, which could bill a runaway agent roughly USD 66/month extra instead of slowing it down. x86 matches the owner's PC, which builds the system (see [Operating system](#operating-system)); on ARM, every package missing from the binary cache would build under emulation.
 
 On-demand prices checked against the AWS Pricing API on 2026-12-21. Instance rates are identical in `us-east-1` and `us-east-2`. Not quotes:
 
@@ -53,17 +53,35 @@ On-demand prices checked against the AWS Pricing API on 2026-12-21. Instance rat
 | Storage | ~30 GB encrypted gp3 EBS | ~USD 2.5/month |
 | Network | Public IPv4 address | ~USD 3.6/month |
 | Backups | EBS snapshots | ~USD 1.50/month |
-| **Total** | | **~USD 15/month** |
+| Detection | DNS Firewall, CloudTrail storage | ~USD 1/month (estimate) |
+| **Total** | | **~USD 16/month** |
 
 The instance is under half the bill; the IPv4 address and EBS do not shrink with instance size. The table omits CloudWatch custom metrics (USD 0.30 each per month beyond the free tier), alarms beyond the first ten, data transfer out, and any resize. A resize to `t3.small` or `t3.medium` changes the total materially, so it needs fresh owner approval under H1 rather than riding the original estimate.
 
-No Savings Plan for now. Revisit after one to two months of real usage. The saving a one-year plan would yield is unverified and could not be checked: `savingsplans:DescribeSavingsPlans` is denied in this account by an explicit SCP deny (verified 2026-12-21), so even read-only Savings Plans calls fail. Treat the option as unavailable until that is resolved with the Organizations administrator.
+No Savings Plan for now. Revisit after one to two months of real usage. The account's AWS-managed policy denies Savings Plans calls (verified 2026-12-21), so check the saving after upgrading the account plan.
 
-Monitoring:
+### AWS account plan
 
-- An AWS budget alert on actual and forecast spend.
-- CloudWatch alarms for instance status checks, disk and memory. Memory needs the CloudWatch agent.
-- OpenCode health from `/api/info` with Basic auth, checked over the tailnet.
+Checked read-only on 2026-12-31:
+
+- **Ownership.** The owner signed up through AWS's new experience, so [AWS manages the organization's policies](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html); there is no separate administrator. The project account has no root user. Protect the owner's AWS Builder ID with two-step sign-in instead.
+- **Free plan.** It ends on **2027-05-16**, or sooner if the credits (USD 99.97 left) run out. [AWS then closes the account](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html) and deletes its content after 90 days, including the vault's sync and backup buckets. Stay on it for now and upgrade to the paid plan by **2027-05-01**. The host should use about USD 72 of credits by mid-May if it starts in January.
+- **What is allowed.** Dry runs passed for the instance (with `standard` credits, IMDSv2, hop limit 1 and termination protection), a VPC, default EBS encryption and the public-sharing blocks. AWS's published free-plan policy allows CloudTrail, DNS Firewall, CloudWatch, SNS, EventBridge, Budgets, Systems Manager and Data Lifecycle Manager. None of it has been created yet.
+- **What is blocked.** GuardDuty and IAM Access Analyzer's analyzers, on the free and paid plans. Unlocking them means [activating advanced features](https://docs.aws.amazon.com/accounts/latest/reference/activate-advanced-features.html), which can't be reversed; the owner chose not to.
+
+### Monitoring and detection
+
+- **Spend.** An AWS budget alert on actual and forecast spend, and an alert when the free-plan credits get low.
+- **Host.** CloudWatch alarms for instance status checks, disk, memory and `CPUCreditBalance`. Memory and disk need the CloudWatch agent.
+- **OpenCode.** The host checks `/api/info` locally and publishes a heartbeat metric every minute; an alarm fires when it stops, which also covers a dead host.
+- **Errors.** A failed systemd service, a blocked sandbox connection or OpenCode's remote access being switched on each publishes a metric with an alarm. All host metrics use the `CWAgent` namespace, the only one the instance role allows.
+- **AWS account.** One CloudTrail trail to a private S3 bucket with expiry. EventBridge rules alert on Session Manager starts, snapshot sharing, security group changes and changes to the trail.
+- **DNS.** Route 53 Resolver DNS Firewall blocks AWS's managed threat lists and known tunnel services, and alerts on blocks. It sees only queries sent to the VPC resolver, so a host firewall rule blocks plain DNS to other servers, and Tailscale's "Override DNS servers" stays off. Encrypted DNS can still get around it, so the sandbox remains the main control.
+- **Alerts** go to the owner by email through SNS. Aim to stay within the free 10 alarms and 10 custom metrics.
+- **Logs** stay on the host, with a size limit, because they can contain secrets or chat content. Shipping them to CloudWatch Logs can come later; it needs a role change.
+- **Not detected.** Data leaked through OpenCode's web reading or an approved site, and a stolen AI, GitHub or 1Password token used elsewhere. The owner therefore replaces the host's AI and GitHub keys every 3 months.
+
+Rejected: Datadog (costs about as much as the host, and its agent needs memory the host lacks), GuardDuty (blocked, see above) and NextDNS through Tailscale (another provider, and it is built for the whole tailnet).
 
 ## Operating system
 
@@ -72,28 +90,22 @@ The host runs **NixOS** from a server-only `cloud-vm` host in the owner's nix-co
 - **Ownership.** Pulumi in this repository owns everything outside the operating system: the instance type, region and pinned NixOS AMI ID, plus Tailscale and 1Password items. nix-config owns everything inside it.
 - **Provider-neutral.** `hosts/cloud-vm/default.nix` has no cloud-provider settings. AWS specifics live beside it in `hosts/cloud-vm/hardware-aws.nix`, the way `hosts/nixos/hardware.nix` sits with the desktop host: the NixOS Amazon image module (boot, disks, drivers, EC2 metadata) and the Session Manager agent. Moving to another provider means a new hardware file and a new Pulumi stack, not changes to `cloud-vm`. The host record targets `x86_64-linux` because the owner's PC builds it.
 - **Reuse.** The host imports nix-config's shared Home Manager layer, so it gets the same OpenCode configuration, MCP servers and skills as the laptops. nix-config's `modules/nixos` is a desktop configuration (Hyprland, Steam, Ollama, firewall off), so it is first split into a base layer and a desktop layer; `cloud-vm` imports only the base.
-- **`cloud-vm` declares:** Tailscale with an auth-key file and Tailscale SSH; the firewall; the OpenCode service user with linger, so the service starts at boot without a login; `/proc` mounted with `hidepid=invisible`; the swap file; and the one-shot unit that reads secrets with `op read`.
-- **Deployment.** The owner's PC builds the system and pushes it over Tailscale SSH (`nh os switch --target-host` or `nixos-rebuild --target-host`). The 1 GiB host never evaluates or builds the configuration. Patching means updating nix-config's pins and redeploying.
+- **`cloud-vm` declares:** Tailscale with an auth-key file and Tailscale SSH; the firewall, including the rule that keeps the OpenCode user from EC2 metadata; the OpenCode service user; a systemd system service that runs OpenCode as that user from boot; Tailscale Serve; `/proc` mounted with `hidepid=invisible`; the swap file; and the one-shot unit that reads secrets with `op read`.
+- **Deployment.** The owner's PC builds the system and pushes it over Tailscale SSH (`nh os switch --target-host` or `nixos-rebuild --target-host`). The 1 GiB host never evaluates or builds the configuration. Patching means updating nix-config's pins and redeploying. Away from home, the owner deploys by connecting to the PC remotely, for example from the phone; the PC must be on. The owner considered a host large enough to build itself (`t4g.medium`, ~USD 32/month in total) on 2026-12-28 and kept this model to save money.
 
 ## OpenCode service
 
-From the OpenCode V2 docs ([Web](https://opencode.ai/docs/cli/web/) and [CLI](https://opencode.ai/docs/cli/)), reviewed 2026-12-04; behavior on this host is unverified.
+Based on the OpenCode V2 docs ([Web](https://opencode.ai/docs/cli/web/) and [CLI](https://opencode.ai/docs/cli/)) and local tests on v2.6.7 on 2026-12-30. Those tests used loopback only, with stand-ins for systemd and Tailscale Serve; behavior on this host is unverified.
 
-OpenCode runs as the **managed background service**, because pairing requires it. `opencode serve` runs the same server in the foreground under systemd or Docker but can't pair, so the iPhone app would need another way to connect (unverified).
+OpenCode runs as the **background service**, supervised by systemd ([ADR-0009](../adr/0009-run-opencode-as-the-managed-background-service.md)). A systemd system service runs `opencode serve --service` as the OpenCode user and restarts it if it exits. It listens on `127.0.0.1` only. Tailscale Serve publishes it to the tailnet over HTTPS, so OpenCode doesn't depend on Tailscale being up at boot. Never use Tailscale Funnel, which publishes to the internet.
 
-Configure the service as the OpenCode service user:
+The service reads its settings from `~/.config/opencode/service.json`: `hostname` `127.0.0.1`, a fixed `port`, `remote` `false` and the password.
 
-```sh
-opencode service set hostname <tailscale-ip>
-opencode service set port <port>   # default 49374 on Linux
-opencode service set password "$(op read 'op://opencode-host/OpenCode server/password')"
-opencode service set remote false
-opencode service start
-```
-
-Changing a setting stops the service; start it again to apply.
-
-- **Password.** `opencode service set` accepts the value only as an argument (`opencode service set --help`, checked on the owner's workstation 2026-12-07). Reading it from 1Password keeps it out of shell history. It is briefly visible in the process arguments, which `hidepid=invisible` hides from other users. OpenCode stores the password in `~/.config/opencode/service.json`, mode `0600` on the owner's workstation. This is the private configuration file, distinct from the registration file at `~/.local/state/opencode/service.json`.
+- **Pairing.** Run `opencode pair --url https://<host>.<tailnet>.ts.net` on the host.
+- **Restarts.** Use `systemctl restart`. In the local test, `opencode service restart` left the server running outside the supervisor's control.
+- **Upgrades.** `--service` is listed without a description in `opencode serve --help`, and an [older version reportedly forked](https://github.com/georgernstgraf/opencode-helpers/issues/116) instead of staying in the foreground. Pin the version, turn off self-updates and retest after each upgrade.
+- **HTTPS name.** Tailscale Serve needs HTTPS certificates enabled for the tailnet.
+- **Password.** The root-owned secrets unit writes it into `service.json`, owned by the OpenCode user with mode `0600`, so it never appears on a command line. This is the private configuration file, distinct from the registration file at `~/.local/state/opencode/service.json`.
 - **Clients.** `opencode pair` prints single-use links that expire after 5 minutes. Paired sessions stay signed in until the server password changes, which signs out every session; browser cookies expire after 400 days (OpenCode Web docs, reviewed 2026-12-21). A captured session is therefore long-lived, and a password change is the only revocation primitive. Terminals connect with `opencode --server <url>` and `OPENCODE_PASSWORD`. Other HTTP clients use Basic auth with username `opencode`.
 - **Never run `opencode pair --remote`.** It exposes the server to the internet through OpenTunnel. Once its prompt has been accepted, later runs skip the prompt even after remote access is turned off, so the prompt is no safeguard. Keep `remote false`.
 
@@ -101,12 +113,16 @@ Changing a setting stops the service; start it again to apply.
 
 - The instance joins the owner's free tailnet. Free-plan limits are unverified.
 - Key expiry is disabled for the server node, so it doesn't drop off the tailnet.
-- Tailscale access rules limit the OpenCode port to the owner's devices.
-- **Admin access.** Day to day, the owner uses Tailscale SSH. AWS Session Manager is the break-glass path for when Tailscale fails on the node, for example after key expiry, a broken `tailscaled` upgrade, an access-rule mistake or a full disk. It needs only an instance IAM role with the SSM managed policy and the agent from `hardware-aws.nix`; no inbound rule.
+- Tailscale access rules let only four named devices reach OpenCode, through Tailscale Serve on port 443: the owner's iPhone, iPad, MacBook and Linux PC. Everything else on the tailnet is refused.
+- Device approval is on, so a new device can't use the tailnet until the owner approves it.
+- The host has no access to the owner's other devices.
+- **Admin access.** Day to day, the owner uses Tailscale SSH. AWS Session Manager is the break-glass path for when Tailscale fails on the node, for example after key expiry, a broken `tailscaled` upgrade, an access-rule mistake or a full disk. It needs only the instance role and the agent from `hardware-aws.nix`; no inbound rule.
+- **Instance role.** One inline policy written for this host, with no AWS-managed policies. Session Manager gets `ssm:UpdateInstanceInformation` and `ssmmessages:` `CreateControlChannel`, `CreateDataChannel`, `OpenControlChannel` and `OpenDataChannel`, [AWS's documented minimum](https://docs.aws.amazon.com/systems-manager/latest/userguide/getting-started-create-iam-instance-profile.html) without session logging. The CloudWatch agent gets `cloudwatch:PutMetricData`, limited to the `CWAgent` namespace. It has no Parameter Store or CloudWatch Logs access, so features such as Run Command or log shipping need their permissions added first.
+- **Role credentials.** A host firewall rule stops the OpenCode user from reaching the EC2 metadata service, which hands out the role's credentials.
 
 ## Secrets
 
-The host concentrates secrets: AI provider API keys, a GitHub fine-grained token limited to specific repositories, the OpenCode password, and whatever installed projects need, such as the vault MCP project's S3 keys and LiveSync passphrase. Secrets never go in a repository, instance user data, command history or logs. Note that EBS snapshots do capture them: a whole-volume snapshot includes the service-account token file, every secret the one-shot unit wrote to disk, `service.json` with the OpenCode password, Tailscale node state, and the sessions database. Rotation does not reach snapshots already taken.
+The host concentrates secrets: AI provider API keys, a GitHub fine-grained token limited to specific repositories, the OpenCode password, and whatever installed projects need. It never holds the vault bucket's keys or the LiveSync passphrase. Secrets never go in a repository, instance user data, command history or logs. Note that EBS snapshots do capture them: a whole-volume snapshot includes the service-account token file, every secret the one-shot unit wrote to disk, `service.json` with the OpenCode password, Tailscale node state, and the sessions database. Rotation does not reach snapshots already taken.
 
 **1Password**, the owner's existing subscription, is the source of truth:
 
@@ -121,22 +137,25 @@ The host concentrates secrets: AI provider API keys, a GitHub fine-grained token
 **Pulumi in TypeScript** manages AWS, Tailscale and 1Password items, per [ADR-0011](../adr/0011-manage-infrastructure-with-pulumi-in-typescript.md), which already records the CloudFormation rejection and the whole-tailnet `Acl` hazard. This section applies that decision; it does not re-make it.
 
 - **State:** a self-managed S3 bucket (`pulumi login s3://<bucket>`) with versioning and public access blocked. Both of the owner's machines can use it, and Pulumi's lock files prevent concurrent updates. It costs cents per month (unverified). The owner creates the bucket by hand; the stack it stores doesn't manage it. The bucket now exists and already holds the vault sync stack; see the [obsidian-sync README](../../infra/obsidian-sync/README.md).
-- **Secrets provider:** a passphrase stored in 1Password and supplied through `op run` as `PULUMI_CONFIG_PASSPHRASE`. Losing it makes the stack's encrypted config unreadable.
-- **AWS** (`@pulumi/aws`): the security group, the instance (encrypted EBS, IMDSv2 only, pinned NixOS AMI), the IAM role for Session Manager and the CloudWatch agent, the Data Lifecycle Manager snapshot policy, CloudWatch alarms and the budget.
-- **Tailscale** (`@pulumi/tailscale`, v0.30.0 as of 2026-12-07): `Acl` for the tailnet policy, `TailnetKey` for a single-use, pre-authorized, tagged auth key, and `DeviceKey` and `DeviceTags` for the server node. `Acl` replaces the **entire** tailnet policy: import the current policy first, then edit it only in this repository. The provider signs in with a Tailscale OAuth client, because API keys expire within 90 days.
-- **1Password** (`@1password/pulumi-onepassword`, v1.2.1): only an `Item` resource plus `getItem` and `getVault` lookups. The stack reads its inputs from items and writes the generated auth key and OpenCode password into `opencode-host`. It can't create vaults or service accounts.
-- Pulumi state holds every value the stack creates or reads, so the bucket keeps passphrase-encrypted copies of these secrets.
+- **Secrets provider:** a passphrase used only by this project, stored in the 1Password `Cloud Services` vault and supplied through `op run` as `PULUMI_CONFIG_PASSPHRASE`. Losing it makes the stack's encrypted config unreadable. It must never be in the `opencode-host` vault, which the host can read. `scripts/pulumi-project.sh` uses one passphrase for every project today, so it must first learn to pick one per project; `obsidian-sync` and `obsidian-backup` keep the current one. All projects share the state bucket.
+- **AWS** (`@pulumi/aws`): a small dedicated VPC, the security group, the instance (encrypted EBS, IMDSv2 only with hop limit 1, `standard` CPU credits, a literal NixOS AMI ID), the IAM role for Session Manager and the CloudWatch agent, the Data Lifecycle Manager snapshot policy, the [monitoring and detection](#monitoring-and-detection) resources and the budget. It also turns on default EBS encryption and blocks public sharing of snapshots and AMIs in the Region.
+- **Guardrails.** `protect` and AWS termination protection on the instance, and `protect` on the Tailscale `Acl`. `aws:allowedAccountIds` stops a run against the wrong account. Mock tests cover no inbound rules, IMDSv2, the encrypted volume and the snapshot tag match.
+- **Drift and recovery.** Run `pulumi refresh --preview-only --expect-no-changes` before each `up`. The project README covers `stack export`, `stack import`, `state repair` and `cancel`.
+- **Tailscale** (`@pulumi/tailscale`, v0.30.0 as of 2026-12-07): `Acl` for the tailnet policy, `TailnetKey` for a single-use, pre-authorized, tagged auth key, and `DeviceKey` and `DeviceTags` for the server node. `Acl` replaces the **entire** tailnet policy: import the current policy before the first `up`, then edit it only in this repository. Leave `overwriteExistingContent` unset, and put the four-device rules in the policy's `tests`. The provider signs in with a Tailscale OAuth client, because API keys expire within 90 days.
+- **1Password** (`@1password/pulumi-onepassword`, v1.2.1): only an `Item` resource plus `getItem` and `getVault` lookups. The stack reads its inputs from items and writes the generated auth key and OpenCode password into `opencode-host`. It can't create vaults or service accounts. It signs in through the owner's unlocked 1Password desktop app, as the two Obsidian stacks do, so no write-capable 1Password token exists. The host's own service account is read-only.
+- Pulumi state holds resource inputs and outputs, including generated secrets, so the bucket keeps passphrase-encrypted copies of these secrets. The bucket also holds `obsidian-sync` state, which contains the vault bucket's write and delete key; separate passphrases mean one leak doesn't unlock both.
 
 ### Provisioning sequence
 
-1. **By hand, once:** create the state bucket (done), the `opencode-host` vault, its read-only service account and a Tailscale OAuth client. Store the OAuth client and the Pulumi passphrase in 1Password.
+1. **By hand, once:** create the state bucket (done), the `opencode-host` vault, its read-only service account and a Tailscale OAuth client. Store the OAuth client and the Pulumi passphrase in 1Password. Print the Emergency Kit (gate H10) and turn on two-step sign-in for the AWS Builder ID. After the first `up`, confirm the SNS email subscription.
 2. **First `pulumi up`**, under `op run`: creates the AWS resources and tailnet policy, generates the auth key and OpenCode password, and writes both to 1Password.
-3. **Bootstrap over Session Manager:** place the service-account token in its root-owned file. The host reads the auth key with `op read` and joins the tailnet. Then deploy `cloud-vm` from the PC.
+3. **Bootstrap over Session Manager:** the stock NixOS AMI already runs the Session Manager agent and `sshd`, and installs the instance's EC2 public key for root on first boot. From the PC, run the first `nixos-rebuild --target-host` with SSH tunnelled through Session Manager (`AWS-StartSSHSession`), which deploys `cloud-vm`. Then place the service-account token in its root-owned file; the host reads the auth key with `op read` and joins the tailnet. Later deploys use Tailscale SSH. Once that works, **empty** `/root/.ssh/authorized_keys` but do not delete it: the image reinstalls the EC2 key at boot whenever the file is missing. Leave the key pair, which is only a public key, in AWS: removing it from the instance definition would replace the instance.
 4. **Second `pulumi up`:** reconciles the node resources. Note that a node joined with a tagged, pre-authorized key already has its tags, and Tailscale disables key expiry for tagged devices by default ([auth keys](https://tailscale.com/kb/1085/auth-keys), reviewed 2026-12-21), so this step may be a no-op. Confirm what it actually changes before relying on it, and note that changing tags through the API does not alter expiry state.
 
 ## Backups and recovery
 
-- EBS snapshots, scheduled by Data Lifecycle Manager, cover the OpenCode data directory (including the sessions database) and configuration.
+- Daily EBS snapshots, kept for 7 days by Data Lifecycle Manager in the same account and Region, cover the OpenCode data directory (including the sessions database) and configuration.
+- A restore can lose about a day of OpenCode sessions and unpushed code. Losing the AWS account loses the snapshots too; the owner accepts this, because code is on GitHub and secrets are in 1Password.
 - Repositories are recoverable from their remotes; the system itself, from nix-config.
 - Installed projects own their own data recovery; host snapshots don't replace it.
 - A restore rehearsal is required once before the owner relies on the host, and again after major changes to backups.
@@ -146,64 +165,42 @@ The host concentrates secrets: AI provider API keys, a GitHub fine-grained token
 | Risk | Mitigation |
 |---|---|
 | One box holds many secrets and a full shell; a compromised session or agent can use all of them. | Narrow tokens (fine-grained GitHub token, provider keys with spend limits where available); separate Unix users per project service; no inbound rules; rotate on suspicion. |
-| App and web access share a single password. | Bind only to the Tailscale IP; Tailscale access rules; a long random password. |
-| `opencode pair --remote` exposes the server to the internet through the `opentunnel.xyz` relay. This is reachable by the OpenCode service user, so a misbehaving or prompt-injected agent can do it deliberately and non-interactively with `--yes`; the first-run prompt is not a control. | Keep `remote false` and check service status after upgrades. **Gate H2 cannot detect this:** the tunnel is established outbound, so no port opens on the instance and an external scan sees nothing either way. No control in this design currently prevents it; see [Open blocking questions](#open-blocking-questions). |
+| App and web access share a single password. | Listen on localhost only; Tailscale Serve; Tailscale access rules; a long random password. |
+| An agent opens its own tunnel out, for example with `opencode pair --remote --yes`, which exposes the server through the `opentunnel.xyz` relay. No inbound rule or external scan (gate H2) can catch this. | Sandboxed agent commands, a tunnel-service blocklist, an alert if remote access is switched on, and low-value keys, per [ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md); gate H8. Data can still leak through OpenCode's web reading or an approved site. |
 | Tailscale failure or node key expiry locks the owner out. | Key expiry disabled; Session Manager break-glass. |
 | Memory pressure on 1 GiB from language servers, MCP servers and agents; `t3.micro` is unverified for this workload and may not hold it. | Swap; memory alarm; resize to `t3.small`, then `t3.medium`. |
 | The 1Password service-account token leaks from the host. | Read-only, scoped to one vault; root-owned `0600` file; rotate on suspicion. |
 | The Pulumi state bucket or passphrase is lost. | Bucket versioning; passphrase in 1Password. |
-| EBS snapshots retain secrets that rotation does not reach, and Pulumi state holds every value the stack creates or reads. | Treat snapshots and state as secret material: restrict who can share or copy them, and re-snapshot after rotation. Gate H6 does not currently cover snapshots, the sessions database or Pulumi state. |
-| The service doesn't start after a reboot. | Linger declared in Nix; gate H5. |
+| EBS snapshots retain secrets that rotation does not reach, and Pulumi state holds the secrets the stack generates. | Treat snapshots and state as secret material: restrict who can share or copy them, and re-snapshot after rotation. Gate H6 does not currently cover snapshots, the sessions database or Pulumi state. |
+| The owner loses access to 1Password, which holds the Pulumi passphrase, the Tailscale OAuth client, this host's secrets and the vault passphrases. | Accepted as the one place for secrets. The owner keeps a printed Emergency Kit, with the account password and any two-factor recovery codes, somewhere safe offline; gate H10. |
+| The service doesn't start after a reboot. | systemd system service, enabled at boot and restarted on exit; gate H5. |
+| The AWS free plan ends on 2027-05-16, or its credits run out, and AWS closes the account. | Upgrade by 2027-05-01; low-credit alert; reminder on 2027-04-15. |
 | Cost overshoot. | Approved estimate; budget alert; stop or downsize. |
 | OpenCode changes pairing, service options or defaults between versions. | Pin the version; read release notes before upgrading; re-run the gates after upgrades. |
 
 ## Gates
 
-All gates are **open**. The gate set is also incomplete: it has no gate for the Session Manager break-glass, and H2, H6 and H7 were each found not to establish what they are cited for (see [Open blocking questions](#open-blocking-questions)).
+All gates are **open**. The reviews found that H2, H6 and H7 each prove less than they are cited for: H2 says nothing about outbound tunnels (see H8), H6 doesn't cover snapshots, the sessions database or Pulumi state, and H7 proves a restore only once.
 
 | Gate | Evidence required |
 |---|---|
 | **H1 Cost** | The owner approves a dated estimate before any paid resource. |
-| **H2 No unsolicited inbound** | An external scan of the public IP finds no reachable ports. This proves only that the security group admits no unsolicited inbound traffic. It says nothing about the Tailscale data path, Session Manager, egress, or any relay the host establishes outbound (see Q3), so it must not be cited as evidence of no public exposure. |
-| **H3 Tailnet only** | OpenCode is reachable from the owner's tailnet devices, and not from other networks or tailnet devices outside the access rules. |
+| **H2 No unsolicited inbound** | An external scan of the public IP finds no reachable ports. This proves only that the security group admits no unsolicited inbound traffic. It says nothing about the Tailscale data path, Session Manager, egress, or any relay the host establishes outbound (see gate H8), so it must not be cited as evidence of no public exposure. |
+| **H3 Named devices only** | OpenCode is reachable from the owner's iPhone, iPad, MacBook and Linux PC, and not from other networks or other tailnet devices. The host can't open connections to those devices. |
 | **H4 iPhone pairing** | The iPhone app pairs over Tailscale. |
 | **H5 Reboot persistence** | After a reboot, the service starts and the iPhone app reconnects without manual steps. |
 | **H6 Secret canaries** | Canary secrets don't appear in logs. |
-| **H7 Restore rehearsal** | A snapshot restore produces a working host. |
+| **H7 Restore rehearsal** | With the original host stopped, a snapshot restore produces a working host. The two never run at once, because they share a Tailscale identity. |
+| **H8 Agent sandbox** | First on the owner's PC, then on the host: a sandboxed command can't reach an unapproved site, open a tunnel, read the server password or change the sandbox's own rules; approved sites and OpenCode's web reading still work; the alert fires when remote access is switched on. |
+| **H9 Emergency access** | With Tailscale stopped on the host, the owner opens a Session Manager terminal from the PC. The OpenCode user can't get the instance role's credentials from the metadata service, and the CloudWatch agent still reports memory and disk. |
+| **H10 1Password recovery** | The owner confirms that a current printed Emergency Kit is stored offline, before any paid resource. |
+| **H11 Alerts** | A test of each alert type reaches the owner's email: a stopped OpenCode service, a failed service, a blocked DNS lookup and a Session Manager start. |
 
-## Interface with the vault MCP project
+## No notes on this host
 
-The host provides:
+Decided 2026-12-31: the host holds no copy of the owner's Obsidian notes, no LiveSync database and no vault keys. The notes already sync to S3 and the owner's devices, and another copy would sit on a machine where agents have a shell. This cancels the earlier plan for the host to run the LiveSync CLI, a read-only mirror and the vault MCP server, per [ADR-0015](../adr/0015-keep-the-vault-off-the-remote-host.md).
 
-- an always-on Linux host reachable only over the owner's tailnet;
-- Node.js for the LiveSync CLI. The `22.22+` figure previously recorded here is not supported by `vrtmrz/obsidian-livesync`, which declares no `engines` field; the only such constraint found was in a third-party repackage. Confirm the real requirement with the vault MCP project before treating it as an interface guarantee;
-- separate Unix users for project services;
-- secret delivery to one service user without exposing the secret in a repository, user data, command lines or logs;
-- systemd units for project services;
-- encrypted storage;
-- OpenCode `mcp` configuration in which projects register stdio servers.
-
-The [vault MCP project](obsidian-vault-mcp.md) owns its server binary, the LiveSync CLI service, its S3 bucket and IAM user (live in `us-east-2`, managed by [`infra/obsidian-sync`](../../infra/obsidian-sync/README.md)), the content of its secrets and its own gates. Neither project's gates block the other's, except that the vault project's remote stages (3, remote read-only MCP, and 4, edits) need the host to exist.
-
-The OpenCode service user has a full shell. A project that needs a boundary against it, such as the vault project's LiveSync user, runs as a separate Unix user; the host provides the user, and the project specifies and verifies the boundary.
-
-```mermaid
-flowchart LR
-  Owner["Owner devices on the tailnet"] -->|Tailscale| Svc
-  subgraph EC2["EC2 instance, us-east-1"]
-    subgraph OcUser["OpenCode Unix user"]
-      Svc["OpenCode service"] -->|stdio| Server["Vault MCP server"]
-    end
-    subgraph CliUser["LiveSync Unix user"]
-      CLI["LiveSync CLI + database"]
-      Keys["S3 key + passphrase"]
-    end
-    Mirror[("Read-only mirror")]
-    CLI -->|writes| Mirror
-    Server -->|reads| Mirror
-  end
-  CLI <-->|"sync, egress only"| Bucket[("Vault S3 bucket, us-east-2")]
-```
+The S3 copy doesn't help OpenCode on this host: it is stored in LiveSync's encrypted format, so reading it would need the LiveSync CLI, its passphrase and a local copy.
 
 ## Decisions
 
@@ -212,14 +209,25 @@ All decisions are made. Recorded by the owner:
 | Topic | Decision | Date |
 |---|---|---|
 | Hosting | Always-on EC2 instance, Tailscale-only, separate from the vault MCP project | 2026-12-04 |
-| Region | **Superseded and blocked.** `us-east-1` is impossible: EC2 is denied there by an explicit SCP deny, verified 2026-12-21 against `ec2:DescribeVpcs` and `ec2:DescribeInstanceTypes`. `us-east-2` is the only Region the account permits; `us-west-2` and `eu-west-1` are also denied. Awaiting an owner decision to re-record the Region, which also requires updating ADR-0007, ADR-0008 and both tickets. | 2026-12-07, blocked 2026-12-21 |
+| Region | `us-east-2`, the only Region where the account's SCP permits EC2 (`us-east-1`, `us-west-2` and `eu-west-1` are denied, verified 2026-12-21). It is also the vault bucket's Region, and instance rates match `us-east-1`. Supersedes the 2026-12-07 choice of `us-east-1`. | 2026-12-07, 2026-12-28 |
 | Instance | x86 `t3.micro` to start; resize to `t3.small` or `t3.medium` if the memory alarm fires | 2026-12-07, 2026-12-21 |
 | Operating system | NixOS: nix-config's `cloud-vm` host plus `hardware-aws.nix` | 2026-12-07 |
 | Egress | Public IPv4, no inbound rules, no NAT gateway | 2026-12-07 |
 | Admin access | Tailscale SSH; Session Manager break-glass | 2026-12-07 |
-| OpenCode mode | Managed background service | 2026-12-07 |
+| Device access | iPhone, iPad, MacBook and Linux PC only; device approval on; no access from the host back to them | 2026-12-30 |
+| Agent escape | Sandboxed agent commands, tunnel blocklist, alert and low-value keys ([ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md)) | 2026-12-30 |
+| Bootstrap | First deploy from the PC over SSH through Session Manager to the stock NixOS AMI; no custom AMI, no secrets in user data | 2026-12-30 |
+| Instance role | One minimal inline policy for Session Manager and `CWAgent` metrics; the OpenCode user can't reach the role's credentials | 2026-12-31 |
+| OpenCode mode | Background service run by systemd, on localhost behind Tailscale Serve | 2026-12-07, 2026-12-31 |
 | Secrets | 1Password service account scoped to one vault | 2026-12-07 |
 | Infrastructure | Pulumi in TypeScript; S3 state; passphrase in 1Password; manages AWS, Tailscale and 1Password items | 2026-12-04, 2026-12-07 |
+| 1Password dependence | Accepted, with a printed Emergency Kit kept offline | 2026-12-31 |
+| 1Password writes | Through the owner's desktop app during `pulumi up`; no write-capable token | 2026-12-31 |
+| Pulumi passphrase | Separate for this project, in the `Cloud Services` vault, never in `opencode-host`; shared state bucket | 2026-12-31 |
+| Obsidian notes | None on this host: no mirror, LiveSync database or vault keys ([ADR-0015](../adr/0015-keep-the-vault-off-the-remote-host.md)) | 2026-12-31 |
+| Backups | Daily snapshots kept 7 days, same account and Region | 2026-12-31 |
+| Monitoring and detection | CloudWatch with SNS email, CloudTrail, DNS Firewall; logs stay on the host; new AI and GitHub keys every 3 months | 2026-12-31 |
+| AWS account plan | Stay on the free plan; upgrade by 2027-05-01; don't activate advanced features | 2026-12-31 |
 | Restore rehearsal | Required once | 2026-12-07 |
 | Savings Plan | Not now; revisit after one to two months | 2026-12-07 |
 
@@ -227,41 +235,16 @@ All decisions are made. Recorded by the owner:
 
 - 1Password service accounts work on the owner's plan. 1Password's docs list no plan restriction (reviewed 2026-12-07).
 - The Tailscale free plan includes OAuth clients. If it doesn't, use an API access token from 1Password and rotate it before it expires.
-- ~~Whether the NixOS Amazon image enables the Session Manager agent.~~ Answered: `nixos/modules/virtualisation/amazon-image.nix` sets `services.amazon-ssm-agent.enable = true`. Note this does not rescue the bootstrap, because the module only takes effect once `cloud-vm` plus `hardware-aws.nix` is deployed; see [Provisioning sequence](#provisioning-sequence).
+- ~~Whether the NixOS Amazon image enables the Session Manager agent.~~ Answered: `nixos/modules/virtualisation/amazon-image.nix`, which the stock AMI is built from, sets `services.amazon-ssm-agent.enable = true` and enables `sshd` (nixpkgs source, reviewed 2026-12-28; unverified on a running instance). The PC still needs the Session Manager plugin for the AWS CLI, which is not installed there (checked 2026-12-30).
 - The OpenCode Home Manager module's `op run --environment` works with a service account.
-- `opencode service set --wizard` prompts for the password without echo. If it does, prefer it to `op read` on the command line.
 
 ## Open blocking questions
 
-Two adversarial reviews on 2026-12-21 found these unresolved. Each needs an owner
-decision; none is a documentation fix, and the design is not ready to provision
-until they are closed.
-
-| # | Question | Why it blocks |
-|---|---|---|
-| **Q1 Region** | `us-east-1` is denied for EC2 by an explicit SCP deny, verified 2026-12-21. `us-east-2` is the only permitted Region. Confirm `us-east-2`, or resolve the SCP with the Organizations administrator. | Every Region statement in this design, ADR-0007, ADR-0008 and both tickets names an impossible Region. |
-| **Q2 Bootstrap** | The [provisioning sequence](#provisioning-sequence) is circular: the host cannot read the Tailscale auth key before `cloud-vm` is deployed, because `op`, the secrets unit and the Tailscale service all arrive with `cloud-vm` — but the only stated deploy path is Tailscale SSH, which needs the tailnet. Choose how to break the cycle: deploy the first closure over Session Manager, bake Tailscale into a custom AMI, or pass the key through user data. | First boot has no inbound rules, no key pair and no tailnet. As written the host is unreachable from the moment it starts. |
-| **Q3 Agent escape** | The OpenCode service user can run `opencode service set remote true` and `opencode pair --remote --yes`, publishing the server through the `opentunnel.xyz` relay with no interactive prompt and no AWS or Tailscale change. The same user can read or set the server password, and can set `cors` and `env` (including `OPENTUNNEL_API`). Decide the control: remove or wrap the binary, restrict the service user, or accept and detect. | Defeats ADR-0008 and the glossary's "reachable only from the Owner's private network" from inside, by the one principal the risk table already calls dangerous. Gate H2 cannot see it. |
-| **Q4 Instance role** | `AmazonSSMManagedInstanceCore` grants `ssm:GetParameter(s)` on `*`, and `CloudWatchAgentServerPolicy` grants `logs:PutLogEvents`, `logs:PutRetentionPolicy` and `cloudwatch:PutMetricData` on `*`. Decide whether to replace them with scoped inline policies. | Gives any process on the host, including the agent, an authenticated AWS exfiltration channel, the ability to destroy log evidence account-wide, and the ability to forge the memory metric the resize plan depends on. |
-| **Q5 Passphrase aggregation** | `scripts/pulumi-project.sh` uses one passphrase reference for every project, and this stack's state shares the bucket that already holds `obsidian-sync` state, which contains the vault bucket's write and delete key. Decide whether this stack gets a separate passphrase, and record which vault holds it. | One passphrase plus read access to one bucket yields the host's secrets and the vault bucket's credentials. If the passphrase lands in `opencode-host`, the host can read it and ADR-0010's containment claim fails. |
-| **Q6 Restore vs the vault project** | H7 requires a snapshot restore that produces a working host. From vault stage 3 the LiveSync database is on that volume, and [the vault design](obsidian-vault-mcp.md) forbids ever connecting a restored database to the live bucket. Decide how H7 is rehearsed without that outcome. | The two projects' acceptance criteria currently require opposite actions, inside the interface ADR-0004 calls small. |
-
-Related gaps the reviews raised that are not yet reflected above or in the gates:
-no gate rehearses the Session Manager break-glass that every lockout mitigation
-depends on; Tailscale access rules constrain traffic inbound to the host but not
-the host's access to the owner's own devices; the host binds a literal Tailscale
-IP with nothing ordering the service after `tailscaled`; snapshots are
-same-account and same-Region with no stated retention, RPO or cross-account copy;
-1Password is an unacknowledged single point of failure holding the Pulumi
-passphrase, the Tailscale OAuth client and the vault passphrases; and a second,
-write-capable 1Password credential is implied by the stack writing items but is
-never specified. Egress is unrestricted with no flow logs, CloudTrail or
-alerting, so "rotate on suspicion" presupposes a detection capability the design
-does not build.
+None. Two adversarial reviews on 2026-12-21 raised six questions and several related gaps; the owner closed all of them by 2026-12-31. See [Decisions](#decisions). Provisioning still needs MIT-106 and the H1, H8 (on the PC) and H10 evidence.
 
 ## Tracking and sources
 
 - Linear project "OpenCode remote host": MIT-105 (the host) is blocked by MIT-106 (the nix-config `cloud-vm` host, in project Nix Config). MIT-28, which described the superseded public-host design, is canceled.
 - OpenCode service, pairing, `serve` and Basic auth statements: OpenCode V2 docs, reviewed 2026-12-04.
 - Pulumi provider versions: Pulumi Registry, reviewed 2026-12-07.
-- Instance, gp3, snapshot and NAT gateway figures were checked against the AWS Pricing API on 2026-12-21. The Savings Plan percentage at [Instance and cost](#instance-and-cost) remains unverified and could not be checked from this account; see the Savings Plan decision note.
+- Instance, gp3, snapshot and NAT gateway figures were checked against the AWS Pricing API on 2026-12-21. AWS account state was checked read-only, with EC2 dry runs, on 2026-12-31.
