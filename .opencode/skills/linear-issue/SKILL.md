@@ -5,7 +5,8 @@ description: "Create or rewrite a Linear issue from this repo's issue template, 
 
 # Linear Issue
 
-Use the Linear tools available in the session.
+Use the Linear tools available in the session. [Linear calls](LINEAR-CALLS.md)
+records their call shapes; read it first instead of looking each one up.
 
 1. Read the [issue tracker guide](../../../docs/agents/issue-tracker.md) and
    [triage labels](../../../docs/agents/triage-labels.md). Run the tracker
