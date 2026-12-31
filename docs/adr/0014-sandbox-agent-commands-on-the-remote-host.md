@@ -23,7 +23,8 @@ This replaces the 2026-12-30 version of this decision, which relied on the sandb
 - **Sandbox alone, with open web reading:** rejected; see above. No tested setup kept general web reading and passed every criterion.
 - **OpenCode's managed policy (`experimental.server.pair` deny):** rejected. Tested on v2.6.7, it also refuses phone pairing and every non-loopback connection.
 - **Detection only:** rejected as the main control. It covers OpenCode's own relay, not other tunnels.
-- **Separate VM for the agent:** rejected. It needs nested virtualization and more memory than `t3.micro` has.
+- **Separate VM for the agent on this host:** rejected. It needs nested virtualization and more memory than `t3.micro` has.
+- **An AWS Lambda MicroVM per session, with all sites allowed:** rejected. A VM protects the host, but a prompt-injected agent could still send out any private data its session can read, and most planned automations read some. OpenCode's support for remote machines is experimental (v2.6.7), and no AWS provider was found.
 - **A VPN alone:** Tailscale controls who connects in, not what the host connects out to.
 
 ## Consequences
