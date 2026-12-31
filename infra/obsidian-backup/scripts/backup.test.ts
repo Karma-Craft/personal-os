@@ -5,7 +5,11 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as Path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Most tests and hooks here run restic several times, at about a second each, so
+// the default limits (5 and 10 seconds) fail on a busy machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const hasRestic = spawnSync("restic", ["version"]).status === 0;
 const script = Path.join(__dirname, "backup.sh");
