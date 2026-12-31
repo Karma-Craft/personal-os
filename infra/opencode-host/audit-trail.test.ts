@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { type Inputs, isProtected } from "./test/pulumi-mocks";
+import type { Inputs } from "./test/pulumi-mocks";
 import { accountId, type DevStack, runDev } from "./test/run-dev";
 
 const name = "opencode-host-trail";
@@ -33,10 +33,10 @@ describe("audit trail", () => {
     expect(trail.enableLogFileValidation).toBe(true);
   });
 
-  it("is protected from deletion by Pulumi, and so are its logs", async () => {
-    const module = await import("./audit-trail");
-    expect(isProtected(module.trail)).toBe(true);
-    expect(isProtected(module.bucket)).toBe(true);
+  it("is protected from deletion by Pulumi, and so are its logs", () => {
+    for (const type of ["aws:cloudtrail/trail:Trail", "aws:s3/bucket:Bucket"]) {
+      expect(stack.resourcesOfType(type)).toMatchObject([{ protect: true }]);
+    }
   });
 });
 
