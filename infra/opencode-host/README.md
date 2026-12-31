@@ -1,8 +1,8 @@
 # opencode-host
 
 Pulumi program (TypeScript) for the AWS side of the **Remote host**: its
-network, instance, role, daily snapshots and email alerts. nix-config owns
-everything inside the operating system. See the
+network, instance, role, daily snapshots, audit trail and email alerts.
+nix-config owns everything inside the operating system. See the
 [design](../../docs/designs/opencode-remote-host.md) and ADRs
 [0007](../../docs/adr/0007-run-opencode-on-an-always-on-ec2-instance.md),
 [0008](../../docs/adr/0008-no-inbound-access-to-the-remote-host.md) and
@@ -21,6 +21,8 @@ flowchart LR
   Host -.-> Snapshots
   Host -.->|"metrics"| Alarms["CloudWatch alarms"]
   Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
+  Trail["CloudTrail trail"] -->|"kept 90 days"| Logs[("Log bucket")]
+  Trail -.->|"account events"| Rules["EventBridge rules"] --> Topic
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
@@ -58,9 +60,37 @@ Alarms, budgets and the like each get their own module:
 
 ### Send an alert
 
-`alerts.ts` owns the topic. A CloudWatch alarm needs only
-`alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email. Any
-other AWS service also needs permission, added in your module:
+`alerts.ts` owns the topic. How to send to it depends on what notices the
+problem:
+
+| What notices it                                 | Use                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email        |
+| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email |
+| Another service that publishes, such as Budgets | `allowAlertPublisher`, then send to `alertTopic.arn`                           |
+
+For an event, give the pattern, the values to take from the event and the text.
+`account-alerts.ts` is a full example:
+
+```ts
+import { emailOnEvent } from "./email-on-event";
+
+emailOnEvent({
+  name: "opencode-host-disk-attached",
+  pattern: {
+    source: ["aws.ec2"],
+    "detail-type": ["EBS Volume Notification"],
+    detail: { event: ["attachVolume"] },
+  },
+  paths: { result: "$.detail.result" },
+  lines: [
+    "What: a disk was attached. Result: <result>",
+    "First: check the disk in the EC2 console.",
+  ],
+});
+```
+
+For another service, add its permission in your module:
 
 ```ts
 import * as AWS from "@pulumi/aws";
@@ -75,13 +105,9 @@ allowAlertPublisher({
 });
 ```
 
-Send to `alertTopic.arn`, which `alerts.ts` also exports.
-
 A topic has one access policy. `index.ts` writes it after importing every
 module, so your module never edits it. Give a `condition` wherever the service
 supports one.
-AWS's older documentation says EventBridge rules don't, so check before adding
-one there.
 
 Alarms on the `CWAgent` and `AWS/EC2` namespaces must use a metric name from
 MIT-262's table, which `host-alarms.test.ts` holds.
@@ -137,23 +163,39 @@ Pulumi projects share.
 
 Each host alarm emails when its problem starts and when it ends. The email says
 what is wrong and what to do first. A test email arrives every Monday at 15:00
-UTC; if one doesn't, alerts are broken. To send one now, which is an **Operation**:
+UTC; if one doesn't, alerts are broken. To send one now, which is an
+**Operation**:
 
 ```sh
 aws cloudwatch set-alarm-state --region us-east-2 \
   --alarm-name opencode-host-alert-test --state-value ALARM --state-reason test
 ```
 
-Expected after a first deployment. Emails sent before you confirm the
-subscription are lost, so also check the alarm states in the CloudWatch console.
+### Account alerts
+
+One email arrives each time a Session Manager session opens or reconnects, and
+for each snapshot sharing change, security group change and audit trail change.
+These are single events, so there is no "ended" email. Your own `pulumi up` can
+cause the last two.
+
+The weekly test email doesn't cover these alerts. After the first deployment,
+open a Session Manager session and check that its email arrives.
+
+They cover `us-east-2` only. The trail records every Region, and keeps its logs
+in S3 for 90 days.
+
+### After a first deployment
+
+Emails sent before you confirm the subscription are lost, so also check the
+alarm states in the CloudWatch console.
 
 - `opencode-down` fires until the host sends its heartbeat.
 - `cpu-credits-low` fires once, then clears.
 - Each host alarm sends one "OK" email when its first healthy data arrives,
   although nothing was wrong. AWS counts that as the end of a problem.
   `status-check-failed` does so within minutes; the `CWAgent` ones once the host
-  sends their metrics. Until then, all but
-  `opencode-down` show insufficient data and send nothing.
+  sends their metrics. Until then, all but `opencode-down` show insufficient
+  data and send nothing.
 
 ## Change it
 
@@ -167,6 +209,13 @@ scripts/pulumi refresh --preview-only --expect-no-changes
 - **Don't change the AMI ID or the SSH key to update the host.** Either one
   would replace the instance and its disk, so `protect` refuses. Update the
   system from nix-config.
+- **To delete the audit trail and its bucket on purpose,** work in
+  `audit-trail.ts`, in this order, because the trail keeps writing to the bucket
+  and AWS deletes only an empty one:
+  1. Set both `protect` options to `false` and run `up`.
+  2. Remove the trail and run `up`.
+  3. Empty the bucket, which deletes the record for good. Then remove the bucket
+     and its settings, and run `up`.
 - **To delete the instance on purpose,** first set `protect` and
   `disableApiTermination` to `false` in `host.ts` and run `up`.
 
