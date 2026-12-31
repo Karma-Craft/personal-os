@@ -15,6 +15,8 @@ export interface RegisteredResource {
   inputs: Inputs;
   /** The explicit provider, as `<urn>::<id>`; empty for the default provider. */
   provider?: string;
+  /** Whether Pulumi refuses to delete it. */
+  protect: boolean;
   /** Whether Pulumi leaves the real thing alone when the resource goes away. */
   retainOnDelete: boolean;
 }
@@ -87,13 +89,13 @@ export async function runMockedStack<T>(
   );
   const registered: RegisteredResource[] = [];
   const unmocked = new Set<string>();
-  const retained = new Set<string>();
+  const resourceOptions = new Map<string, Pick<RegisteredResource, "protect" | "retainOnDelete">>();
 
   await Pulumi.runtime.setMocks(
     {
       newResource: ({ type, name, inputs, provider }) => {
-        const retainOnDelete = retained.has(resourceKey(type, name));
-        const resource = { type, name, inputs, provider, retainOnDelete };
+        const { protect, retainOnDelete } = resourceOptions.get(resourceKey(type, name))!;
+        const resource = { type, name, inputs, provider, protect, retainOnDelete };
         registered.push(resource);
         const computed = options.state?.[type]?.(resource, config) ?? {};
         return {
@@ -117,13 +119,15 @@ export async function runMockedStack<T>(
     options.stack,
   );
   Pulumi.runtime.setAllConfig(config);
-  // Pulumi doesn't pass `retainOnDelete` to the mocks, so note it from each
-  // request on its way to them.
+  // Pulumi doesn't pass these options to the mocks, so note them from each
+  // request on its way there.
   const monitor: any = Pulumi.runtime.getMonitor();
   const registerResource = monitor.registerResource.bind(monitor);
   monitor.registerResource = (request: any, callback: unknown) => {
-    if (request.getRetainondelete())
-      retained.add(resourceKey(request.getType(), request.getName()));
+    resourceOptions.set(resourceKey(request.getType(), request.getName()), {
+      protect: request.getProtect(),
+      retainOnDelete: request.getRetainondelete(),
+    });
     return registerResource(request, callback);
   };
 
@@ -221,13 +225,4 @@ function readStackConfig(projectDir: string, stack: string, overrides: Record<st
     );
   }
   return { project, config };
-}
-
-/**
- * Whether the program set `protect` on a resource. The mocks never see
- * resource options, so this reads the field Pulumi keeps them in.
- */
-export function isProtected(resource: Pulumi.Resource): boolean {
-  // oxlint-disable-next-line no-underscore-dangle -- Pulumi's name for it
-  return (resource as unknown as { __protect?: boolean }).__protect === true;
 }
