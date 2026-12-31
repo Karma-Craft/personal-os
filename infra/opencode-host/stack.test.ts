@@ -42,6 +42,10 @@ const resources: Record<string, string[]> = {
     "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock::opencode-host-trail",
     "aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration::opencode-host-trail",
   ],
+  budgets: [
+    "aws:budgets/budget:Budget::opencode-host-free-credits",
+    "aws:budgets/budget:Budget::opencode-host-monthly-spend",
+  ],
   "dns-firewall": [
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-dns-blocked",
     "aws:route53/resolverFirewallDomainList:ResolverFirewallDomainList::opencode-host-tunnels",

@@ -104,8 +104,9 @@ export function runDevModule<T>(
         }),
         "aws:s3/bucket:Bucket": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
         "aws:sns/topic:Topic": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
-        "aws:cloudwatch/eventRule:EventRule": ({ name }) => ({
-          state: { arn: `arn of ${name}`, name: `name of ${name}` },
+        // Differs from the topic's own ARN, to show which of the two was used.
+        "aws:sns/topicPolicy:TopicPolicy": ({ inputs }) => ({
+          state: { arn: `${inputs.arn}, from its policy` },
         }),
         "aws:cloudwatch/metricAlarm:MetricAlarm": ({ name }) => ({
           state: { arn: `arn of ${name}` },

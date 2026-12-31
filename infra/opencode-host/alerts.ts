@@ -40,10 +40,13 @@ export function allowAlertPublisher(publisher: AlertPublisher) {
   publishers.push(publisher);
 }
 
-/** index.ts calls this once, after it has imported every module. */
+/**
+ * index.ts calls this once, after it has imported every module. Returns the
+ * policy, for a resource that can't be created before AWS may publish.
+ */
 export function createAlertTopicPolicy() {
   policyCreated = true;
-  new AWS.sns.TopicPolicy("opencode-host-alerts", {
+  return new AWS.sns.TopicPolicy("opencode-host-alerts", {
     arn: alertTopic.arn,
     policy: Pulumi.jsonStringify({
       Version: "2012-10-17",
