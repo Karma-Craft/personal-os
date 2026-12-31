@@ -202,8 +202,9 @@ in S3 for 90 days.
 | Spend and free credits | Actual or forecast spend passes the monthly limit, or 80% of the free credits are used in this calendar year |
 
 Both budgets cover the whole AWS account and count usage before credits. AWS
-checks spend about once a day and needs about 5 weeks of usage before it can
-forecast. It also writes the budget emails, so they don't say what to do first:
+updates them up to three times a day and needs about 5 weeks of usage before it
+can forecast. It also writes the budget emails, so they don't say what to do
+first:
 
 - **Monthly spend:** find the service that costs more in Cost Explorer.
 - **Free credits:** upgrade to the paid plan before they run out, or AWS closes
@@ -231,9 +232,9 @@ alarm states in the CloudWatch console.
 - `opencode-down` fires until the host sends its heartbeat.
 - `cpu-credits-low` fires once, then clears.
 - `snapshot-missing` fires, then clears within about an hour of the first
-  completed snapshot, which starts at 08:00 UTC. If it doesn't clear although a
-  snapshot completed, the alarm isn't counting snapshots: check the
-  `MatchedEvents` metric of the `opencode-host-snapshot-completed` rule.
+  completed snapshot, which starts between 08:00 and 09:00 UTC. If it doesn't
+  clear although a snapshot completed, the alarm isn't counting snapshots: check
+  the `MatchedEvents` metric of the `opencode-host-snapshot-completed` rule.
 - Each host alarm sends one "OK" email when its first healthy data arrives,
   although nothing was wrong. AWS counts that as the end of a problem.
   `status-check-failed` and `dns-blocked` do so within minutes; the `CWAgent`
@@ -382,7 +383,9 @@ scripts/pulumi refresh --preview-only --expect-no-changes
 
 Get a fresh cost approval first. Then set `opencode-host:instanceType` in
 `Pulumi.dev.yaml` to `t3.micro`, `t3.small` or `t3.medium` and run `up`. This
-stops and starts the host, which also gives it a new public address.
+stops and starts the host, which also gives it a new public address. Approving a
+larger instance means raising `opencode-host:monthlySpendLimitUsd` too, because
+even `t3.small` brings the total to about USD 24 a month.
 
 ## Fix the state
 
