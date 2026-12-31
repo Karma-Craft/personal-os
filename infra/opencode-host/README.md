@@ -14,21 +14,15 @@ here has run against AWS, including the recovery steps.
 ```mermaid
 flowchart LR
   subgraph VPC["VPC, us-east-2"]
-    Host["t3.micro, encrypted 30 GB disk"]
+    Host["EC2 instance, encrypted 30 GB disk"]
   end
   Host -->|"outbound only"| Internet
   DLM["Data Lifecycle Manager"] -->|"daily, kept 7 days"| Snapshots[("Snapshots")]
   Host -.-> Snapshots
 ```
 
-| File                 | What it manages                                                                |
-| -------------------- | ------------------------------------------------------------------------------ |
-| `network.ts`         | VPC, public subnet, route out, and a security group with no inbound rules      |
-| `instance-role.ts`   | What the host may do in AWS: Session Manager and `CWAgent` metrics             |
-| `host.ts`            | The instance and the PC's public SSH key                                       |
-| `snapshots.ts`       | The daily snapshot policy and its own role                                     |
-| `region-defaults.ts` | Encryption of new disks, and no public snapshots or AMIs, for the whole Region |
-| `settings.ts`        | Reads private values from 1Password                                            |
+Each concern is one module, listed in `index.ts`; the comment at the top of
+each says what it manages. `settings.ts` reads private values from 1Password.
 
 ## Check
 
@@ -39,7 +33,26 @@ moon run opencode-host:format opencode-host:lint opencode-host:test
 ```
 
 The tests run the program against Pulumi mocks, with invented values and no
-AWS or 1Password access.
+AWS or 1Password access. To run one file, name it:
+
+```sh
+moon run opencode-host:test -- snapshots
+```
+
+## Add a concern
+
+Alarms, budgets and the like each get their own module:
+
+1. `<concern>.ts` registers the resources. Import it in `index.ts`, and export
+   any stack outputs there.
+2. `stack.test.ts` lists every resource by concern, and every output. Add yours.
+3. `<concern>.test.ts` checks behavior, starting from `runDev()`.
+
+| A test says                                    | Do this                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| A `type::name` was registered but isn't listed | If you planned it, copy that key into `stack.test.ts`                        |
+| `calls with no mock: <token>`                  | Add the token to `calls` in `test/run-dev.ts`, with an invented result       |
+| `1Password item … has no "<label>"`            | Add the label to `settingsItem` in `test/run-dev.ts`, with an invented value |
 
 ## Private values
 
@@ -49,9 +62,12 @@ This repository is public. Private values live in the 1Password item
 `project.test.ts` fails if a file here holds an email address, a tailnet name,
 a Tailscale address or an SSH key.
 
-| Field            | Used for                                         |
-| ---------------- | ------------------------------------------------ |
-| `ssh public key` | The instance's key pair: the PC's **public** key |
+| Field            | Used for                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| `ssh public key` | The instance's key pair: the PC's **public** key. Don't change it after the first `up`; see below |
+
+A new key would replace the key pair and so the instance, which `protect`
+refuses. Add further keys through nix-config.
 
 ## Set up
 
@@ -90,8 +106,9 @@ something did, and changes nothing:
 scripts/pulumi refresh --preview-only --expect-no-changes
 ```
 
-- **Never change the AMI ID or key pair to update the host.** Either one
-  replaces the instance and its disk. Update the system from nix-config.
+- **Don't change the AMI ID or the SSH key to update the host.** Either one
+  would replace the instance and its disk, so `protect` refuses. Update the
+  system from nix-config.
 - **To delete the instance on purpose,** first set `protect` and
   `disableApiTermination` to `false` in `host.ts` and run `up`.
 
@@ -100,17 +117,6 @@ scripts/pulumi refresh --preview-only --expect-no-changes
 Get a fresh cost approval first. Then set `opencode-host:instanceType` in
 `Pulumi.dev.yaml` to `t3.micro`, `t3.small` or `t3.medium` and run `up`. This
 stops and starts the host, which also gives it a new public address.
-
-### Add a concern
-
-Alarms, budgets and the like each get their own files:
-
-1. `<concern>.ts` registers the resources. Import it in `index.ts`, and export
-   any stack outputs there.
-2. `<concern>.expected.ts` lists those resources and outputs. `stack.test.ts`
-   collects these files and fails on anything unlisted.
-3. `<concern>.test.ts` checks behavior, starting from `runDev()`. Values that
-   AWS or 1Password would return go in `test/run-dev.ts`; invent them.
 
 ## Fix the state
 
@@ -169,6 +175,13 @@ copies of them. It reboots the instance.
    aws ec2 delete-volume --region us-east-2 --volume-id <old volume ID>
    ```
 
+6. AWS keeps the last snapshot of a deleted disk for good. After 7 days, once
+   the older ones have expired, delete the one that still has the old volume ID:
+
+   ```sh
+   aws ec2 delete-snapshot --region us-east-2 --snapshot-id <old snapshot ID>
+   ```
+
 ### The instance is gone: start a new one from the latest snapshot
 
 AWS keeps the last snapshot of a terminated instance until you delete it.
@@ -192,18 +205,41 @@ AWS keeps the last snapshot of a terminated instance until you delete it.
 5. The restored disk still holds the removed device's login. Open a Session
    Manager terminal and join the tailnet again, as in step 3 of the design's
    [provisioning sequence](../../docs/designs/opencode-remote-host.md#provisioning-sequence).
-6. Once the new instance has its own snapshot, deregister the image. Until
-   then, AWS can't delete the old snapshot behind it.
+6. Once the new disk has its own snapshot, deregister the image, because AWS
+   can't delete the snapshot behind it before that:
+
+   ```sh
+   aws ec2 deregister-image --region us-east-2 --image-id <image ID>
+   ```
+
+7. AWS keeps the last snapshot of the old disk for good. Once the older ones
+   have expired, delete the one that still has the old volume ID:
+
+   ```sh
+   aws ec2 delete-snapshot --region us-east-2 --snapshot-id <old snapshot ID>
+   ```
 
 ### There is no snapshot: rebuild from code
 
 This loses every OpenCode session.
 
 1. Remove the old host from the Tailscale admin console.
-2. Run `scripts/pulumi refresh`, then `moon run opencode-host:up`. This starts
+2. If the instance still exists, delete it and its disk. Otherwise Pulumi finds
+   nothing to rebuild. **This can't be undone:** list the snapshots first, to be
+   sure there is none to restore.
+
+   ```sh
+   instance="$(scripts/pulumi stack output instanceId)"
+   aws ec2 modify-instance-attribute --region us-east-2 \
+     --instance-id "$instance" --no-disable-api-termination
+   aws ec2 terminate-instances --region us-east-2 --instance-ids "$instance"
+   aws ec2 wait instance-terminated --region us-east-2 --instance-ids "$instance"
+   ```
+
+3. Run `scripts/pulumi refresh`, then `moon run opencode-host:up`. This starts
    from the NixOS image in `host.ts`. If AWS no longer offers it, pick the
    newest stable x86_64 image for `us-east-2` from the
    [NixOS list](https://nixos.github.io/amis/) and update `host.test.ts` too.
-3. Repeat the first deployment from step 3 of the design's
+4. Repeat the first deployment from step 3 of the design's
    [provisioning sequence](../../docs/designs/opencode-remote-host.md#provisioning-sequence).
    Secrets come from 1Password and code from GitHub.
