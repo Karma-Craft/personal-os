@@ -49,7 +49,7 @@ const accountAlerts: Record<string, AccountAlert> = {
     effect:
       "changes the audit trail or turns it off, and without it these emails stop. Your own pulumi up can cause this.",
     first:
-      "if this wasn't you, turn logging on again for the trail in the CloudTrail console, then disable the identity above.",
+      "if this wasn't you, disable the identity above, then restore the trail: turn logging on in the CloudTrail console, or run pulumi refresh and pulumi up if it was changed or deleted.",
   },
 };
 

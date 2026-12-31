@@ -30,14 +30,18 @@ const event = (service: string, eventName: string, detail: Inputs = {}) => ({
   },
 });
 
-/** The events the ticket lists, and near misses that must not send an email. */
-const rules: Record<string, { matches: Inputs[]; ignores: Inputs[] }> = {
+/**
+ * The events the ticket lists, near misses that must not send an email, and what
+ * the email must say to do first.
+ */
+const rules: Record<string, { matches: Inputs[]; ignores: Inputs[]; first: RegExp }> = {
   "opencode-host-session-opened": {
     matches: [
       event("ssm", "StartSession", { requestParameters: { target: "i-0123456789abcdef0" } }),
       event("ssm", "ResumeSession", { requestParameters: { sessionId: "invented-0123" } }),
     ],
     ignores: [event("ssm", "TerminateSession"), event("ssm", "SendCommand")],
+    first: /end the session.*disable the identity above/,
   },
   "opencode-host-snapshot-shared": {
     matches: [
@@ -50,6 +54,7 @@ const rules: Record<string, { matches: Inputs[]; ignores: Inputs[] }> = {
       }),
     ],
     ignores: [event("ec2", "CreateSnapshot"), event("ec2", "ModifyVolumeAttribute")],
+    first: /snapshot private again.*disable the identity above.*replace every secret on the host/,
   },
   "opencode-host-security-group-changed": {
     matches: [
@@ -65,6 +70,7 @@ const rules: Record<string, { matches: Inputs[]; ignores: Inputs[] }> = {
       event("ec2", "DescribeSecurityGroups", { readOnly: true }),
       event("rds", "CreateDBSecurityGroup"),
     ],
+    first: /security group has no inbound rules.*disable the identity above/,
   },
   "opencode-host-trail-changed": {
     matches: [
@@ -77,6 +83,9 @@ const rules: Record<string, { matches: Inputs[]; ignores: Inputs[] }> = {
       event("cloudtrail", "DescribeTrails", { readOnly: true }),
       event("cloudtrail", "StartLogging"),
     ],
+    // Turning logging on undoes only StopLogging, so the others need Pulumi.
+    first:
+      /disable the identity above.*restore the trail.*turn logging on in the CloudTrail console.*pulumi refresh and pulumi up if it was changed or deleted/,
   },
 };
 const ruleNames = Object.keys(rules);
@@ -125,7 +134,7 @@ const patternOf = (name: string) => JSON.parse(rule(name).eventPattern);
 const targetsOf = (name: string) => targets.filter((target) => target.rule === `name of ${name}`);
 
 describe.each(ruleNames)("%s", (name) => {
-  const { matches, ignores } = rules[name];
+  const { matches, ignores, first } = rules[name];
 
   it.each(matches.map((sample) => [sample.detail.eventName, sample]))("matches %s", (_, sample) => {
     expect(matchesPattern(patternOf(name), sample)).toBe(true);
@@ -159,7 +168,7 @@ describe.each(ruleNames)("%s", (name) => {
     });
   });
 
-  it("says what happened, when, by which identity, and what to do first", () => {
+  it("says what happened, when and by which identity", () => {
     const [target] = targetsOf(name);
     for (const sample of matches) {
       const email = emailFor(target, sample);
@@ -168,8 +177,14 @@ describe.each(ruleNames)("%s", (name) => {
       expect(email).toContain(`IAMUser arn:aws:iam::${accountId}:user/invented`);
       expect(email).toContain("192.0.2.10");
       expect(email).toContain("invented-event-id");
-      expect(email).toMatch(/First: [^"]+\./);
     }
+  });
+
+  it("says what to do first", () => {
+    const { inputTemplate } = targetsOf(name)[0].inputTransformer;
+    const advice = inputTemplate.split("\n").find((line: string) => line.startsWith('"First: '));
+    expect(advice).toContain("if this wasn't you");
+    expect(advice).toMatch(first);
   });
 
   it("says when AWS refused the call", () => {
