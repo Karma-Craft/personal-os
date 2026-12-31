@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-07
+date: "2026-12-07, 2026-12-30"
 ---
 
 # The remote host has no inbound rules and uses a public IPv4 address for egress only
@@ -11,3 +11,7 @@ The security group allows no inbound traffic. The owner reaches OpenCode over Ta
 
 - **Private subnet with a NAT gateway:** rejected. It costs about USD 32/month plus data charges (unverified), more than the instance itself.
 - **IPv6-only egress:** rejected because GitHub's IPv6 support is incomplete (unverified).
+
+## Consequences
+
+Having no inbound rules does not stop software on the host from opening a tunnel outward. [ADR-0014](0014-sandbox-agent-commands-on-the-remote-host.md) covers that risk.

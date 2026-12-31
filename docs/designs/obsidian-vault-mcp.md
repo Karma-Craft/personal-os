@@ -8,10 +8,9 @@ sync, a Rust MCP server lets OpenCode list, read and search notes. It runs over
 stdio only and never writes vault files
 ([ADR-0003](../adr/0003-vault-mcp-server-is-stdio-only.md),
 [ADR-0006](../adr/0006-build-the-vault-mcp-server-in-rust.md)). It runs locally on
-a desktop first, then on the [OpenCode remote host](opencode-remote-host.md)
-against a read-only **Mirror** that the LiveSync CLI keeps current. Edits come
-later, and only through one serialized LiveSync CLI writer after per-edit owner
-approval ([ADR-0002](../adr/0002-vault-edits-go-through-the-livesync-cli.md)).
+a desktop only. The [OpenCode remote host](opencode-remote-host.md) holds no copy
+of the notes, and there is no plan for OpenCode to edit them
+([ADR-0015](../adr/0015-keep-the-vault-off-the-remote-host.md)).
 
 Statements about LiveSync, its CLI and OpenCode's MCP and permission behavior
 come from their docs and issue trackers, reviewed 2026-12-04. They are untested
@@ -31,19 +30,6 @@ flowchart LR
   Linux <--> Bucket
   Phone <--> Bucket
 
-  subgraph Host["Remote host (stage 3+)"]
-    subgraph CliUser["LiveSync Unix user"]
-      CLI["LiveSync CLI + local database"]
-    end
-    Mirror[("Read-only mirror: plain files")]
-    subgraph OcUser["OpenCode Unix user"]
-      OC["OpenCode"] -->|stdio| Server["Vault MCP server"]
-    end
-  end
-  Bucket <-->|sync| CLI
-  CLI -->|mirror| Mirror
-  Server -->|reads| Mirror
-
   subgraph Desktop["Local desktop (stage 2)"]
     LocalOC["Local OpenCode"] -->|stdio| LocalServer["Vault MCP server"]
     LocalServer -->|reads| LocalVault[("Local vault folder")]
@@ -58,8 +44,6 @@ Linear project P-MIT-9. Each stage starts only when the previous one works.
 |---|---|---|---|
 | 1. Vault sync | MIT-158 | LiveSync on every device against the S3 bucket. Obsidian Sync is cancelled. | Devices only |
 | 2. Local read-only MCP | MIT-38 | The stdio server on a desktop, reading a local vault folder. | Read-only, synthetic vaults only |
-| 3. Remote read-only MCP | MIT-67 | The LiveSync CLI on the remote host keeps a read-only mirror; the server reads it. | Read-only |
-| 4. Edits (later) | MIT-83 | Owner-approved edits through one serialized LiveSync CLI writer. | Create first, then replace and append |
 
 Any access to the **Real vault**, including a read, is an **Operation**: the
 owner starts it explicitly. Stage 2 runs against synthetic vaults only.
@@ -67,11 +51,9 @@ owner starts it explicitly. Stage 2 runs against synthetic vaults only.
 **Gates** before any Real vault read: MIT-86 (containment review), then MIT-87
 (go/no-go).
 
-Rehearse stages 3 and 4 on a **Disposable vault** first: its own bucket, keys
-and passphrase. A second Pulumi stack with its own `namePrefix` creates that
-bucket and IAM user (see the [infra README](../../infra/obsidian-sync/README.md#add-a-stack)).
-Until the remote host exists, stages 1 and 2 run on the owner's own machines
-([ADR-0004](../adr/0004-vault-mcp-and-remote-host-are-separate-projects.md)).
+Rehearse sync behavior on a **Disposable vault**: its own bucket, keys and
+passphrase. A second Pulumi stack with its own `namePrefix` creates that bucket
+and IAM user (see the [infra README](../../infra/obsidian-sync/README.md#add-a-stack)).
 
 ## Sync setup
 
@@ -122,13 +104,8 @@ configuration (`type: "local"`, a `command` array). That configuration holds no
 secrets: the server needs none. The first slice, lexical path validation, is
 [`apps/vault-access`](../../apps/vault-access/README.md).
 
-### Modes
-
-- **Local desktop (stage 2).** Reads a local synthetic vault folder; the Real
-  vault waits for MIT-86 and MIT-87. Obsidian may change files during a read;
-  stale cursors report it.
-- **Remote host (stage 3).** Reads the mirror that the LiveSync CLI maintains.
-  It is the only mode that will ever offer edit tools.
+The server reads a local synthetic vault folder; the Real vault waits for MIT-86
+and MIT-87. Obsidian may change files during a read; stale cursors report it.
 
 ### Tools
 
@@ -163,108 +140,31 @@ Descriptor-relative file operations in Rust help with containment but don't
 prove it. Containment needs its own review before the server reads the Real
 vault.
 
-## Edits (later)
-
-Stage 4 adds `propose_edit` and `get_edit_status`, in remote mode only. There is
-no approve tool: approval happens outside the model's reach. An **Edit** is a
-`create`, `replace` or `append` on one `.md` or `.txt` note, bound to its exact
-path and bytes.
-
-```mermaid
-stateDiagram-v2
-  [*] --> pending_approval: propose_edit
-  pending_approval --> approved: owner approves
-  pending_approval --> rejected: owner rejects
-  pending_approval --> expired: after 15 minutes
-  approved --> applying: writer takes the lock
-  applying --> applied_local: put and sync succeed
-  applying --> conflict: base hash differs
-  applying --> sync_conflict: conflict branch or merge after sync
-  applying --> failed: CLI error or unclear state
-  applied_local --> [*]
-  rejected --> [*]
-  expired --> [*]
-  conflict --> [*]
-  sync_conflict --> [*]
-  failed --> [*]
-```
-
-The writer holds one lock across `sync` → `cat` → `put` → `sync`. Before `put`,
-it compares the note's whole-file SHA-256 with the edit's base hash (`create`
-requires the note to be absent). After the final `sync`, it checks the expected
-hash and that no conflict branch or merge appeared.
-
-**`applied_local`** means: the LiveSync CLI's local database holds the new
-content, and the following `sync` exited cleanly with a passing check. It does
-not claim the upload reached S3, and it never claims other devices have the
-edit. They get it when they next sync.
-
-Rules:
-
-- **Create only at first.** Enable `replace` and `append` only after a conflict
-  rehearsal on a Disposable vault, and only with owner approval.
-- **Never merge silently.** Turn off LiveSync's automatic conflict merging.
-  Any conflict on a target note disables writes.
-- **Fail closed.** A non-zero CLI exit, a stopped journal or an unclear state
-  disables writes and raises an alarm. Never auto-skip a journal.
-- **Journal intent first.** Record each edit's ID, path, base hash, new hash and
-  current CLI step before running the CLI, so a retry recognizes an edit it
-  already applied.
-- **Limits.** `new_text` up to 64 KiB, resulting note up to 1 MiB, at most 20
-  pending edits and 60 proposals per hour.
-
 ## Security
 
-- **Two Unix users** ([ADR-0005](../adr/0005-vault-writer-runs-as-a-separate-unix-user.md)).
-  OpenCode launches the server, so the server runs as the OpenCode user, which
-  also has a full shell the model can drive. The LiveSync CLI, its database,
-  the writer, approval state, the S3 key and the passphrase belong to a separate
-  LiveSync user. The OpenCode user may read the mirror through a shared group
-  and must not write to any of those.
-- **The mirror is bidirectional.** The CLI's `mirror` copies directory changes
-  back into the database, so one stray write could reach every device. Only the
-  LiveSync user writes there.
-- **Secrets** reach the LiveSync user only, through the host's 1Password service
-  account ([ADR-0010](../adr/0010-host-secrets-come-from-a-scoped-1password-service-account.md)).
-  Never put them on a command line, in user data, in the repo or in logs.
-  LiveSync settings files likely contain credentials; never commit or log them.
-- **No inbound access.** The host is reachable only over Tailscale
-  ([ADR-0008](../adr/0008-no-inbound-access-to-the-remote-host.md)).
+- **Secrets.** Never put the S3 key or the passphrase on a command line, in the
+  repo or in logs. LiveSync settings files likely contain credentials; never
+  commit or log them.
 - **Never run `fetch --force` or `rebuild --force`** from automation. They
   have caused data loss.
-- **Host replacement.** Never connect an old, restored CLI database to the live
-  bucket. Start from an empty database.
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
-| LiveSync has one maintainer and frequent releases. | Pin plugin and CLI versions everywhere. Read release notes before upgrading. If an upgrade breaks something, stay pinned and read-only. |
+| LiveSync has one maintainer and frequent releases. | Pin plugin and CLI versions everywhere. Read release notes before upgrading. If an upgrade breaks something, stay pinned. |
 | Known data-loss issues: CLI `fetch --force` emptying the database, "Auto-Conflict causes lost data", files deleted after rebuilds. | Never force-fetch or rebuild from automation. Keep bucket versioning and a plain-file copy. |
-| Conflict race: a phone edit can land between the writer's first `sync` and `put`. | Base-hash and post-sync checks; automatic merging off; create-only edits first. |
-| Not real-time: Object Storage mode syncs on a schedule or on events. | Claim only `applied_local`. Never claim delivery to other devices. |
-| Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; key readable by the LiveSync user only. Later: an alarm on unexpected deletions, per-device keys, prefix scoping, and no delete if LiveSync works without it. |
+| Blast radius: one write-capable key, with delete, can corrupt or delete every note on every device. | Versioning; the key stays off the remote host. Later: an alarm on unexpected deletions, per-device keys, prefix scoping, and no delete if LiveSync works without it. |
+| The AWS free plan ends on 2027-05-16, or sooner if its credits run out. AWS then closes the account and later deletes the sync and backup buckets. | Upgrade the account by 2027-05-01 (see the [account plan](opencode-remote-host.md#aws-account-plan)). |
 | Opaque storage: restoring needs LiveSync and the passphrase. Losing the passphrase loses the data. | Passphrase in 1Password; an independent restic backup of the plain files (see [Recovery](#recovery)). |
-| Bidirectional mirror: a stray write to the mirror propagates. | Only the LiveSync user can write to it. |
-| Approval bypass: a durable "Allow always", a permissive policy, or a shell call to the writer skips per-edit approval. | Choose an approval channel the OpenCode user can't bypass, and test bypass attempts before enabling edits. |
 
 ## Open questions
 
-- **Approval channel** for stage 4: a tailnet-only approval page on the host,
-  with its own owner authentication, or OpenCode's `ask` permission prompt. The
-  prompt is simpler but weaker: OpenCode permissions can't match on tool
-  arguments, "Allow always" ends per-edit approval, and it may not show the
-  exact bytes.
-- **Local interface** between the stdio server (OpenCode user) and the writer
-  (LiveSync user), and how it authenticates callers.
-- **Host key:** whether the remote host gets its own access key, and when to
-  move to per-device keys scoped to a prefix.
-- **Backups:** how to keep the plain-file copy, and whether a restore test is
-  required before stage 3. The restic backup in [Recovery](#recovery) covers
-  the copy, and its restore test passed on 2026-12-17; the first 7-day prune
-  and the bad-prune recovery commands are still unobserved.
-- **Obsidian's own MCP:** Obsidian's roadmap lists MCP support. Whether to slow
-  stage 3+ work until its details are public.
+- **Device keys:** when to move to per-device keys scoped to a prefix.
+- **Backups:** the first 7-day prune and the bad-prune recovery commands are
+  still unobserved (see [Recovery](#recovery)).
+- **Obsidian's own MCP:** Obsidian's roadmap lists MCP support, which could
+  replace this server.
 
 For how changes to this project are checked and reviewed, see the
 [bounded review roles and evidence contract](../agents/bounded-review.md).
