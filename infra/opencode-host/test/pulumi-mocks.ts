@@ -13,6 +13,8 @@ export interface RegisteredResource {
   type: string;
   name: string;
   inputs: Inputs;
+  /** The explicit provider, as `<urn>::<id>`; empty for the default provider. */
+  provider?: string;
 }
 
 const resourceKey = (type: string, name: string) => `${type}::${name}`;
@@ -53,6 +55,8 @@ export interface MockedStack<T> {
   keys(): string[];
   /** The inputs of one resource; throws if it was never registered. */
   resource(type: string, name: string): Inputs;
+  /** Every registered resource, in registration order. */
+  resources(): RegisteredResource[];
   /** Every registered resource of a type, in registration order. */
   resourcesOfType(type: string): RegisteredResource[];
 }
@@ -83,8 +87,8 @@ export async function runMockedStack<T>(
 
   await Pulumi.runtime.setMocks(
     {
-      newResource: ({ type, name, inputs }) => {
-        const resource = { type, name, inputs };
+      newResource: ({ type, name, inputs, provider }) => {
+        const resource = { type, name, inputs, provider };
         registered.push(resource);
         const computed = options.state?.[type]?.(resource, config) ?? {};
         return {
@@ -131,6 +135,7 @@ export async function runMockedStack<T>(
         throw new Error(`resource ${resourceKey(type, name)} was registered twice`);
       return matches[0].inputs;
     },
+    resources: () => [...registered],
     resourcesOfType: (type) => registered.filter((r) => r.type === type),
   };
 }

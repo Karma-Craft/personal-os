@@ -42,6 +42,12 @@ const resources: Record<string, string[]> = {
     "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock::opencode-host-trail",
     "aws:s3/bucketServerSideEncryptionConfiguration:BucketServerSideEncryptionConfiguration::opencode-host-trail",
   ],
+  "generated-secrets": [
+    "onepassword:index/item:Item::opencode-server-password",
+    "onepassword:index/item:Item::tailscale-auth-key",
+    "random:index/randomPassword:RandomPassword::opencode-server-password",
+    "tailscale:index/tailnetKey:TailnetKey::opencode-host",
+  ],
   host: ["aws:ec2/instance:Instance::opencode-host", "aws:ec2/keyPair:KeyPair::opencode-host"],
   "host-alarms": [
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-automation-problems",
@@ -80,6 +86,7 @@ const resources: Record<string, string[]> = {
     "aws:iam/role:Role::opencode-host-snapshots",
     "aws:iam/rolePolicy:RolePolicy::opencode-host-snapshots",
   ],
+  tailscale: ["pulumi:providers:tailscale::opencode-host"],
 };
 
 // Every stack output exported by index.ts.

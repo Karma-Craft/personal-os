@@ -20,6 +20,17 @@ const settingsItem: Record<string, object[]> = {
   ],
 };
 
+// The Owner's other items that the program reads or must never copy.
+const signInItems: Record<string, object> = {
+  "uuid of Cloud Services/opencode-host Tailscale OAuth client": {
+    username: "invented OAuth client ID",
+    password: "invented OAuth client secret",
+  },
+  "uuid of Cloud Services/pulumi-passphrase-opencode-host": {
+    password: "invented Pulumi passphrase",
+  },
+};
+
 export type DevStack = MockedStack<typeof Index>;
 
 /** Runs `dev`, with any `overrides` to its committed config. */
@@ -58,6 +69,10 @@ export function runDevModule<T>(
         "aws:cloudwatch/metricAlarm:MetricAlarm": ({ name }) => ({
           state: { arn: `arn of ${name}` },
         }),
+        "tailscale:index/tailnetKey:TailnetKey": () => ({ state: { key: "invented auth key" } }),
+        "random:index/randomPassword:RandomPassword": () => ({
+          state: { result: "invented OpenCode password" },
+        }),
       },
       calls: {
         "aws:index/getCallerIdentity:getCallerIdentity": () => ({ accountId }),
@@ -65,6 +80,7 @@ export function runDevModule<T>(
         "onepassword:index/getVault:getVault": ({ name }) => ({ name, uuid: `uuid of ${name}` }),
         "onepassword:index/getItem:getItem": ({ vault, title }) => ({
           sections: settingsItem[`${vault}/${title}`],
+          ...signInItems[`${vault}/${title}`],
         }),
       },
     },

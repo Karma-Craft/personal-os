@@ -4,8 +4,9 @@ import * as OnePassword from "@1password/pulumi-onepassword";
 import * as Pulumi from "@pulumi/pulumi";
 
 const title = "opencode-host settings";
-const vault = OnePassword.getVaultOutput({ name: "Cloud Services" });
-const item = OnePassword.getItemOutput({ vault: vault.uuid, title });
+/** Holds what the Owner and Pulumi use. The host can't read it. */
+export const cloudServices = OnePassword.getVaultOutput({ name: "Cloud Services" });
+const item = OnePassword.getItemOutput({ vault: cloudServices.uuid, title });
 
 /**
  * Reads one field of the item's "settings" section by its label. The value is
