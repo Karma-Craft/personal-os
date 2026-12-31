@@ -6,6 +6,10 @@ runtime:
   name: nodejs
   options:
     packagemanager: bun
+# The 1Password item in "Cloud Services" that holds this project's passphrase.
+# scripts/pulumi reads it; Pulumi ignores it. The stack is encrypted with this
+# passphrase, so naming another item makes its secrets unreadable.
+passphraseItem: pulumi-passphrase-personal-os
 config:
   aws:region: us-east-2
   # Personal-account sign-in through the 1Password desktop app; no token.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Pulumi CLI for one infra project with the stack passphrase from
+# Runs the Pulumi CLI for one infra project with that project's passphrase from
 # 1Password. The passphrase exists only in this one process's environment.
 # Not run directly: each project's scripts/pulumi stub sets PULUMI_PROJECT_DIR
 # and execs this script.
@@ -13,10 +13,9 @@
 # stack flag wins. It refuses flags that print secrets.
 set -euo pipefail
 
-# The vault holding the stack passphrase. It is separate from the vault of the
-# stack-managed access key item (the `itemVault` stack config).
+# The vault holding every project's passphrase. It is separate from the vault of
+# the stack-managed access key item (the `itemVault` stack config).
 passphrase_vault='Cloud Services'
-passphrase_ref="op://$passphrase_vault/pulumi-passphrase-personal-os/password"
 
 project_dir="${PULUMI_PROJECT_DIR:?run this through scripts/pulumi in an infra project}"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,6 +31,21 @@ die() {
 args=("$@")
 [[ ${#args[@]} -gt 0 && "${args[0]}" != -* ]] ||
   die 64 "put the Pulumi command first, for example: scripts/pulumi preview"
+
+# Each project names its own passphrase item in the top-level `passphraseItem` of
+# its Pulumi.yaml. Pulumi ignores top-level keys it doesn't know, while a key
+# under `config:` would reach every stack's config. There is no default: a
+# project must never use another project's passphrase by accident.
+passphrase_item="$(sed -n -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//' \
+  -e 's/^passphraseItem:[[:space:]]*//p' "$project_dir/Pulumi.yaml")"
+[[ -n "$passphrase_item" ]] ||
+  die 78 "passphraseItem is missing from $project_dir/Pulumi.yaml. Set it to the title" \
+    "of the '$passphrase_vault' 1Password item that holds this project's passphrase."
+# Anything else, such as a slash, could point at a different item or field.
+[[ "$passphrase_item" =~ ^[A-Za-z0-9._-]+$ ]] ||
+  die 78 "passphraseItem must be one unquoted item title of letters, digits, '.', '_'" \
+    "or '-' in $project_dir/Pulumi.yaml."
+passphrase_ref="op://$passphrase_vault/$passphrase_item/password"
 
 # Commands that operate on one stack, checked against `pulumi <cmd> --help`.
 # `stack ls`, `stack init`, `stack select` and `stack rm` are left out: there

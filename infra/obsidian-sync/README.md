@@ -39,11 +39,12 @@ preview first.
   in `package.json`.
 - The AWS CLI, signed in with `aws login`.
 - The 1Password desktop app, unlocked, with its CLI integration on, and the
-  1Password CLI (`op`). [`scripts/pulumi`](scripts/pulumi) reads the stack
-  passphrase from the "Cloud Services" vault for the one command it runs. It
-  signs `op` in to the account named by `onepassword:account` in
-  `Pulumi.yaml`, the same one the 1Password provider uses, so no token or
-  exported variable is needed.
+  1Password CLI (`op`). [`scripts/pulumi`](scripts/pulumi) reads this project's
+  passphrase from the "Cloud Services" vault for the one command it runs. The
+  top-level `passphraseItem` in `Pulumi.yaml` names the item; see
+  [Name the passphrase item](#name-the-passphrase-item). The script signs `op`
+  in to the account named by `onepassword:account` in `Pulumi.yaml`, the same
+  one the 1Password provider uses, so no token or exported variable is needed.
 
 ## Use
 
@@ -87,6 +88,23 @@ tasks don't cover, run `scripts/pulumi <command>` from this directory inside
 
 Never export `PULUMI_CONFIG_PASSPHRASE` yourself; `scripts/pulumi` refuses to
 run if it holds an `op://` reference.
+
+### Name the passphrase item
+
+Every Pulumi project in `infra/` must set `passphraseItem` at the top level of
+its `Pulumi.yaml`, not under `config:`. It is the title of an item in the
+"Cloud Services" vault whose `password` field holds the passphrase:
+
+```yaml
+passphraseItem: pulumi-passphrase-personal-os
+```
+
+Without it, or if it isn't one unquoted title of letters, digits, `.`, `_` or
+`-`, `scripts/pulumi` stops before it calls `op` or Pulumi. It never falls back
+to another project's passphrase. `obsidian-sync` and `obsidian-backup` share
+`pulumi-passphrase-personal-os`; give any new project its own item, so a leaked
+passphrase can't unlock another project's state. Don't change the item of a
+project that already has a stack: the stack's secrets would become unreadable.
 
 ## Connect LiveSync
 
@@ -176,9 +194,10 @@ config, so they need no AWS credentials, state or passphrase; see
 `index.test.ts` for what they cover and `test/pulumi-mocks.ts` for the helper.
 `scripts/pulumi` is a stub for the shared wrapper `scripts/pulumi-project.sh`
 at the repo root, which `scripts/pulumi-project.test.ts` in this project runs
-(with stub `op` and `pulumi` commands, against both infra projects) and asserts the exact arguments they get: the default
-stack, the refused flags and which commands run unmasked. None of these
-checks touch cloud resources or 1Password, so they don't replace reading the
-preview before an `up`.
+(with stub `op` and `pulumi` commands, against both infra projects and invented
+ones) and asserts the exact arguments they get: each project's own passphrase,
+the default stack, the refused flags and which commands run unmasked. None of
+these checks touch cloud resources or 1Password, so they don't replace reading
+the preview before an `up`.
 
 To fix formatting, run `moon run obsidian-sync:format-fix`.

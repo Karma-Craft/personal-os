@@ -2,7 +2,8 @@
 // offline. The scripts and Pulumi.yaml are copied into a
 // temporary checkout whose `op`, `pulumi` and `bun` are stubs
 // that only record how they were called, so no test reaches 1Password,
-// Pulumi or the package registry.
+// Pulumi or the package registry. Invented projects, which exist only here,
+// cover a project with its own passphrase and ones that name none.
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -15,11 +16,30 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import * as Path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-const passphraseRef = "op://Cloud Services/pulumi-passphrase-personal-os/password";
+const sharedRef = "op://Cloud Services/pulumi-passphrase-personal-os/password";
 
-const projects = ["obsidian-sync", "obsidian-backup"];
+// An invented project's Pulumi.yaml, with `extra` lines at the top level.
+const inventedManifest = (extra: string) => `name: invented
+runtime: nodejs
+${extra}
+config:
+  onepassword:account: invented.1password.com
+`;
+
+// The passphrase references are written out, not read from Pulumi.yaml: the
+// Obsidian projects' stacks are encrypted with this one, so it must not change.
+const projects = [
+  { project: "obsidian-sync", account: "my.1password.com", passphraseRef: sharedRef },
+  { project: "obsidian-backup", account: "my.1password.com", passphraseRef: sharedRef },
+  {
+    project: "invented",
+    account: "invented.1password.com",
+    passphraseRef: "op://Cloud Services/pulumi-passphrase-invented/password",
+    manifest: inventedManifest("passphraseItem: pulumi-passphrase-invented # its own"),
+  },
+];
 const repoRoot = Path.join(__dirname, "..", "..", "..");
 
 let root: string;
@@ -33,7 +53,8 @@ const recorder = (name: string, then = "") =>
 { printf '%s' ${name}; printf '\\t%s' "$@"; printf '\\n'; } >>"$STUB_LOG"
 ${then}`;
 
-function setup(project: string) {
+// Without a manifest, uses the real project's stub and Pulumi.yaml.
+function setup(project: string, manifest?: string) {
   root = mkdtempSync(Path.join(tmpdir(), "pulumi-wrapper-"));
   projectDir = Path.join(root, "infra", project);
   bin = Path.join(root, "bin");
@@ -46,11 +67,12 @@ function setup(project: string) {
     Path.join(root, "scripts", "pulumi-project.sh"),
   );
   const stub = Path.join(projectDir, "scripts", "pulumi");
-  copyFileSync(Path.join(repoRoot, "infra", project, "scripts", "pulumi"), stub);
+  const source = Path.join(repoRoot, "infra", manifest === undefined ? project : "obsidian-sync");
+  copyFileSync(Path.join(source, "scripts", "pulumi"), stub);
   chmodSync(stub, 0o755);
-  copyFileSync(
-    Path.join(repoRoot, "infra", project, "Pulumi.yaml"),
+  writeFileSync(
     Path.join(projectDir, "Pulumi.yaml"),
+    manifest ?? readFileSync(Path.join(source, "Pulumi.yaml")),
   );
 
   const stubs = {
@@ -107,8 +129,8 @@ function pulumiArgs(args: string[], env?: Record<string, string>) {
   return call.slice(2);
 }
 
-describe.each(projects)("%s", (project) => {
-  beforeAll(() => setup(project));
+describe.each(projects)("$project", ({ project, account, passphraseRef, manifest }) => {
+  beforeAll(() => setup(project, manifest));
 
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -183,6 +205,12 @@ describe.each(projects)("%s", (project) => {
       },
     );
 
+    it("names this project's passphrase in the --show-secrets help", () => {
+      const { stderr } = run(["stack", "output", "--show-secrets"]);
+      expect(stderr).toContain(`PULUMI_CONFIG_PASSPHRASE='${passphraseRef}' op run`);
+      expect(stderr.match(/op:\/\//g)).toHaveLength(1);
+    });
+
     it("refuses an explicit stack that disagrees with $STACK", () => {
       const result = run(["preview", "-s", "disposable"], { STACK: "prod" });
       expect(result.status).toBe(64);
@@ -223,8 +251,8 @@ describe.each(projects)("%s", (project) => {
       ]);
       // The account comes from Pulumi.yaml; the passphrase is set only for `op run`.
       expect(result.calls("env")).toEqual([
-        ["my.1password.com", ""],
-        ["my.1password.com", passphraseRef],
+        [account, ""],
+        [account, passphraseRef],
       ]);
       expect(result.calls("bun")).toEqual([["install", "--cwd", root, "--frozen-lockfile"]]);
     });
@@ -257,5 +285,35 @@ describe.each(projects)("%s", (project) => {
         unmasked ? ["run", "--no-masking"] : ["run"],
       );
     });
+  });
+});
+
+describe("a project whose Pulumi.yaml names no usable passphrase item", () => {
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it.each([
+    ["no passphraseItem", "", "passphraseItem is missing"],
+    ["an empty passphraseItem", "passphraseItem:", "passphraseItem is missing"],
+    ["only a comment", "passphraseItem: # to do", "passphraseItem is missing"],
+    ["a commented-out passphraseItem", "# passphraseItem: x", "passphraseItem is missing"],
+    ["a nested passphraseItem", "options:\n  passphraseItem: x", "passphraseItem is missing"],
+    // Each of these would otherwise point at another item or field.
+    ["a path", "passphraseItem: x/y", "passphraseItem must be"],
+    ["a full reference", "passphraseItem: op://Private/x/password", "passphraseItem must be"],
+    ["two words", "passphraseItem: x y", "passphraseItem must be"],
+    ["two items", "passphraseItem: x\npassphraseItem: y", "passphraseItem must be"],
+  ])("stops before op or pulumi given %s", (_case, extra, message) => {
+    setup("invented", inventedManifest(extra));
+    for (const args of [["preview"], ["stack", "output", "--show-secrets"]]) {
+      const result = run(args);
+      expect(result.status).toBe(78);
+      expect(result.stderr).toContain(message);
+      expect(result.stderr).toContain(Path.join(projectDir, "Pulumi.yaml"));
+      // It never offers the shared passphrase instead.
+      expect(result.stderr).not.toContain("pulumi-passphrase-personal-os");
+      expect(result.calls("op")).toEqual([]);
+      expect(result.calls("pulumi")).toEqual([]);
+      expect(result.calls("bun")).toEqual([]);
+    }
   });
 });
