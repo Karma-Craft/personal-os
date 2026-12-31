@@ -83,6 +83,7 @@ tasks don't cover, run `scripts/pulumi <command>` from this directory inside
   with `STACK`;
 - refuses `--show-secrets` and `--secrets`. To see a secret, run
   `op run -- pulumi …` yourself outside Moon, as its error message shows;
+- unsets `TF_LOG` and `PULUMI_DEBUG_GRPC`, which would log secrets in plain text;
 - runs Pulumi with `-C` in this directory, so relative paths you pass resolve
   from `infra/obsidian-sync`, wherever you run the script.
 

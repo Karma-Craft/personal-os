@@ -10,7 +10,7 @@ const region = AWS.getRegionOutput().region;
 // Built from the name, because the bucket policy must exist before the trail.
 const trailArn = Pulumi.interpolate`arn:aws:cloudtrail:${region}:${accountId}:trail/${name}`;
 
-export const bucket = new AWS.s3.Bucket(
+const bucket = new AWS.s3.Bucket(
   name,
   {
     // The account's service control policy allows only this kind of name.
@@ -80,7 +80,7 @@ const bucketPolicy = new AWS.s3.BucketPolicy(name, {
 });
 
 // Without event selectors, a trail logs all management events and no data events.
-export const trail = new AWS.cloudtrail.Trail(
+new AWS.cloudtrail.Trail(
   name,
   {
     name,

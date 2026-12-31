@@ -1,15 +1,16 @@
 # opencode-host
 
-Pulumi program (TypeScript) for the AWS side of the **Remote host**: its
-network, instance, role, daily snapshots, audit trail and email alerts.
-nix-config owns everything inside the operating system. See the
+Pulumi program (TypeScript) for what surrounds the **Remote host**: its AWS
+network, instance, role, daily snapshots, audit trail and email alerts, its
+Tailscale sign-in and its first secrets in 1Password. nix-config owns everything
+inside the operating system. See the
 [design](../../docs/designs/opencode-remote-host.md) and ADRs
 [0007](../../docs/adr/0007-run-opencode-on-an-always-on-ec2-instance.md),
 [0008](../../docs/adr/0008-no-inbound-access-to-the-remote-host.md) and
 [0011](../../docs/adr/0011-manage-infrastructure-with-pulumi-in-typescript.md).
 
 **Status: nothing is deployed.** The stack doesn't exist yet, and no command
-here has run against AWS, including the recovery steps.
+here has run against AWS, Tailscale or 1Password, including the recovery steps.
 
 ```mermaid
 flowchart LR
@@ -26,7 +27,8 @@ flowchart LR
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
-each says what it manages. `settings.ts` reads private values from 1Password.
+each says what it manages. `settings.ts` reads private values from 1Password,
+and `tailscale.ts` signs in to Tailscale.
 
 ## Check
 
@@ -37,7 +39,7 @@ moon run opencode-host:format opencode-host:lint opencode-host:test
 ```
 
 The tests run the program against Pulumi mocks, with invented values and no
-AWS or 1Password access. To run one file, name it:
+AWS, Tailscale or 1Password access. To run one file, name it:
 
 ```sh
 moon run opencode-host:test -- snapshots
@@ -125,7 +127,10 @@ a Tailscale address or an SSH key.
 | `ssh public key` | The instance's key pair: the PC's **public** key. Don't change it after the first `up`; see below |
 | `alert email`    | The one address that receives alerts                                                              |
 
-A new key would replace the key pair and so the instance, which `protect`
+Sign-in items, such as the Tailscale OAuth client, are separate items in the same
+vault, read with `credential("<item title>", "<username or password>")`.
+
+A new SSH key would replace the key pair and so the instance, which `protect`
 refuses. Add further keys through nix-config.
 
 ## Set up
@@ -137,22 +142,28 @@ gates H1 (cost) and H10 (1Password recovery) come first.
    above, and `pulumi-passphrase-opencode-host` with a long random `password`.
    **Losing that passphrase makes the stack's secrets unreadable.** Never put
    either item in the `opencode-host` vault, which the host can read.
-2. Sign in with `aws login` and unlock the 1Password desktop app.
-3. From this directory, inside `devenv shell`, create the stack, then commit
+2. Create the empty 1Password vault `opencode-host`. Pulumi can't create vaults.
+3. In Tailscale, add `tag:opencode-host` to the tailnet policy. Then create an
+   OAuth client with that tag and write access to **Devices > Core** and
+   **Keys > Auth Keys**. Save it in "Cloud Services" as a Login item named
+   `opencode-host Tailscale OAuth client`: the client ID as `username`, the
+   client secret as `password`.
+4. Sign in with `aws login` and unlock the 1Password desktop app.
+5. From this directory, inside `devenv shell`, create the stack, then commit
    the encryption salt it adds to `Pulumi.dev.yaml`:
 
    ```sh
    scripts/pulumi stack init dev
    ```
 
-4. Read the preview, then apply it:
+6. Read the preview, then apply it:
 
    ```sh
    moon run opencode-host:preview
    moon run opencode-host:up
    ```
 
-5. Open the email from AWS and confirm the subscription. No alert arrives
+7. Open the email from AWS and confirm the subscription. No alert arrives
    until then.
 
 The [obsidian-sync README](../obsidian-sync/README.md#use) describes
@@ -196,6 +207,63 @@ alarm states in the CloudWatch console.
   `status-check-failed` does so within minutes; the `CWAgent` ones once the host
   sends their metrics. Until then, all but `opencode-down` show insufficient
   data and send nothing.
+
+## The host's first secrets
+
+`up` generates two secrets and writes them to the `opencode-host` vault. Change
+them only as below: Pulumi can undo an edit made in 1Password.
+
+Turning on `hostJoined`, replacing the key and replacing the password are each an
+**Operation**. Run them from this directory, inside `devenv shell`.
+
+| Secret             | Where the host reads it                          |
+| ------------------ | ------------------------------------------------ |
+| Tailscale auth key | `op://opencode-host/Tailscale auth key/password` |
+| OpenCode password  | `op://opencode-host/OpenCode server/password`    |
+
+### After the host joins
+
+Add `opencode-host:hostJoined: true` to `Pulumi.dev.yaml` and run
+`scripts/pulumi up`. Pulumi then turns off the host's Tailscale key expiry and
+records its tag.
+
+`up` alone doesn't notice if someone turns key expiry back on. The
+[drift check](#change-it) does; to turn it off again, run
+`scripts/pulumi refresh`, then `scripts/pulumi up`.
+
+Pulumi finds the host by its tag. If the host loses the tag, `up` stops: put
+`tag:opencode-host` back in the Tailscale admin console.
+
+Taking the setting out again changes nothing on the device.
+
+### Replace the Tailscale key
+
+The key works once, and expires after 90 days if unused. Pulumi leaves a used
+or expired key alone, so ask for a new one when the host must join again:
+
+1. Replace the key. This also updates the 1Password item:
+
+   ```sh
+   scripts/pulumi up --replace \
+     'urn:pulumi:dev::opencode-host::tailscale:index/tailnetKey:TailnetKey::opencode-host'
+   ```
+
+2. Remove the old device, if there is one, from the Tailscale admin console.
+3. On the host, read the secrets again and repeat the Tailscale login.
+4. If `hostJoined` is on, run `scripts/pulumi up` again to cover the new device.
+
+### Replace the OpenCode password
+
+**This signs out every device.** Each one must then be paired again.
+
+1. Replace the password. This also updates the 1Password item:
+
+   ```sh
+   scripts/pulumi up --replace \
+     'urn:pulumi:dev::opencode-host::random:index/randomPassword:RandomPassword::opencode-server-password'
+   ```
+
+2. On the host, read the secrets again and restart OpenCode.
 
 ## Change it
 
@@ -294,7 +362,8 @@ copies of them. It reboots the instance.
 AWS keeps the last snapshot of a terminated instance until you delete it.
 
 1. Remove the old host from the Tailscale admin console, so that two devices
-   never share its identity.
+   never share its identity. Take `hostJoined` out of `Pulumi.dev.yaml` until
+   the new host has joined, or `up` stops because it can't find the device.
 2. Turn the latest snapshot into an image. The options match the NixOS image:
 
    ```sh
@@ -309,7 +378,8 @@ AWS keeps the last snapshot of a terminated instance until you delete it.
    stays there: changing it back would replace the new instance.
 4. Run `scripts/pulumi refresh`, which drops the missing instance from the
    state, then `moon run opencode-host:up`.
-5. The restored disk still holds the removed device's login. Open a Session
+5. The restored disk still holds the removed device's login.
+   [Replace the Tailscale key](#replace-the-tailscale-key), then open a Session
    Manager terminal and join the tailnet again, as in step 3 of the design's
    [provisioning sequence](../../docs/designs/opencode-remote-host.md#provisioning-sequence).
 6. Once the new disk has its own snapshot, deregister the image, because AWS
@@ -330,7 +400,8 @@ AWS keeps the last snapshot of a terminated instance until you delete it.
 
 This loses every OpenCode session.
 
-1. Remove the old host from the Tailscale admin console.
+1. Remove the old host from the Tailscale admin console, and take `hostJoined`
+   out of `Pulumi.dev.yaml` until the new host has joined.
 2. If the instance still exists, delete it and its disk. Otherwise Pulumi finds
    nothing to rebuild. **This can't be undone:** list the snapshots first, to be
    sure there is none to restore.
@@ -343,10 +414,12 @@ This loses every OpenCode session.
    aws ec2 wait instance-terminated --region us-east-2 --instance-ids "$instance"
    ```
 
-3. Run `scripts/pulumi refresh`, then `moon run opencode-host:up`. This starts
-   from the NixOS image in `host.ts`. If AWS no longer offers it, pick the
-   newest stable x86_64 image for `us-east-2` from the
-   [NixOS list](https://nixos.github.io/amis/) and update `host.test.ts` too.
+3. Run `scripts/pulumi refresh`, then
+   [replace the Tailscale key](#replace-the-tailscale-key), whose `up` also
+   creates the new instance. This starts from the NixOS image in `host.ts`. If
+   AWS no longer offers it, pick the newest stable x86_64 image for `us-east-2`
+   from the [NixOS list](https://nixos.github.io/amis/) and update
+   `host.test.ts` too.
 4. Repeat the first deployment from step 3 of the design's
    [provisioning sequence](../../docs/designs/opencode-remote-host.md#provisioning-sequence).
    Secrets come from 1Password and code from GitHub.
