@@ -31,7 +31,7 @@ Use the Linear tools available in the session.
    approval step still applies. A direct request from the Owner is the
    approval: proceed, and put the recommended labels and anything unverified
    in the report instead of asking again.
-5. Create the issue, then read it back from Linear. Confirm the title,
+5. Create the issue, then read it back from Linear. Confirm the title, body,
    assignee, project, milestone, labels, parent and relations match the
    draft; correct or report any that differ.
 6. Report the identifier and URL, each label applied with a one-line reason,
@@ -59,13 +59,20 @@ When a guide calls for a label Linear lacks, skip it and name it in the report.
 
 - The Outcome fits in two sentences, plus one for current behaviour.
 - Every acceptance criterion is checkable.
-- Verify names a runnable Check, or concrete evidence for non-code work.
-- Open questions is empty.
+- Verify names a runnable Check, or the evidence to produce when no automated
+  Check exists.
+- There are no open questions.
 - The work fits one pull request.
-- Every Operation listed in Boundaries has the Owner's approval.
+- The Owner has approved every Operation listed in Boundaries as in scope;
+  whoever implements the ticket still asks the Owner before running one.
+
+A calling skill may replace rules in this list: `to-spec` replaces the two
+size rules for a spec, per
+[Spec readiness](../to-spec/SKILL.md#spec-readiness).
 
 ## Rewriting a body
 
 Restructure the body to the template and keep everything the Owner wrote;
-list anything you cut in the report. Then follow steps 4 to 6, verifying
-only the fields you change.
+list anything you cut in the report. Verify only the fields you change. Get
+approval as in step 4, then update the issue, read it back as in step 5, and
+report as in step 6.

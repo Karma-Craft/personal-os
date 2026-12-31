@@ -64,7 +64,9 @@ style guide the local copy does not load.
 
 `linear-issue` is local, with no upstream to compare against. It holds the
 issue template (`ISSUE-TEMPLATE.md`) and creates or rewrites every Linear
-issue, with metadata verified against live Linear data.
+issue, with metadata verified against live Linear data. The template sits
+beside the skill, not in `docs/agents/`, because `opencode.json` loads every
+`docs/agents/*.md` into every session.
 
 Discovery needs OpenCode only; publishing approved work needs the normal
 Linear access. Implementation uses the target project's own tools; review

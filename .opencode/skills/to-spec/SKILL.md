@@ -30,8 +30,9 @@ Check with the user that these seams match their expectations.
 
 The template's sections and rules apply. A spec puts this in each section:
 
-- **Outcome:** the problem the user faces now, then the solution, both from
-  the user's perspective. It may run past the template's two sentences.
+- **Outcome:** the problem the Owner or the named actor faces now, then the
+  solution, both from their perspective. It may run past the template's two
+  sentences.
 - **Acceptance criteria:** the distinct user stories covering the agreed
   scope, one per checkbox:
 
