@@ -1,22 +1,36 @@
 ---
 status: accepted
-date: 2026-12-30
+date: "2026-12-30, 2026-12-31"
 ---
 
-# Sandbox agent shell commands on the remote host
+# Confine agents on the remote host with an approved-sites list and a sandbox
 
-Agents on the host have a shell and outbound internet access, so a confused or prompt-injected agent could open its own tunnel, for example with `opencode pair --remote --yes`, and expose the host without any inbound rule. Agent shell commands therefore run in an operating-system sandbox that reaches only approved sites and hides the server password. Known tunnel services are blocked, an alert fires if OpenCode's remote access is switched on, and the host holds only low-privilege, spend-capped keys. OpenCode's own web reading stays open, because the host exists for consulting.
+Agents on the host have a shell and outbound internet access, so a confused or prompt-injected agent could open its own tunnel, for example with `opencode pair --remote --yes`, and expose the host without any inbound rule. Two layers confine them:
 
-The sandbox must pass a test on the owner's PC before the host relies on it. If it fails, the fallback is an approved-sites list for the whole OpenCode user.
+1. **Approved-sites list, the main control.** A host firewall lets the OpenCode user, its spare user IDs and the Nix build users out only through a local proxy, which allows approved sites and checks the TLS server name.
+2. **Sandbox plugin, the second layer.** Agent shell commands run under bubblewrap, which hides the server password and OpenCode's own server from them.
+
+OpenCode's web reading therefore opens only approved sites. Web search still works, because its provider is approved. Sites are added as each automation needs them. The host also holds only low-privilege, spend-capped keys, and an alert fires if remote access is switched on.
+
+This replaces the 2026-12-30 version of this decision, which relied on the sandbox alone and kept web reading open. A prototype on 2026-12-31 (OpenCode v2.6.7, `opencode-sandbox` commit `ca9f06e`, NixOS in a 1 GiB VM) showed why that isn't enough:
+
+- **Sandbox alone fails.** A planted OpenCode plugin and a planted Git filter each ran code outside it and read the server password. An unapproved site was reachable through an approved one on the same CDN. If the plugin doesn't load, commands run unsandboxed.
+- **Approved-sites list alone** stops the network attacks, apart from one unapproved GitHub host, but hides nothing on the machine.
+- **Both together** refused all 26 attacks from the agent's shell.
 
 ## Considered options
 
+- **Sandbox alone, with open web reading:** rejected; see above. No tested setup kept general web reading and passed every criterion.
 - **OpenCode's managed policy (`experimental.server.pair` deny):** rejected. Tested on v2.6.7, it also refuses phone pairing and every non-loopback connection.
 - **Detection only:** rejected as the main control. It covers OpenCode's own relay, not other tunnels.
-- **Approved-sites list for the whole OpenCode user:** kept as the fallback. It is stronger, but blocks general web reading.
 - **Separate VM for the agent:** rejected. It needs nested virtualization and more memory than `t3.micro` has.
 - **A VPN alone:** Tailscale controls who connects in, not what the host connects out to.
 
 ## Consequences
 
-An agent can still leak data through OpenCode's web reading or an approved site, so what the host stores matters. MCP servers may run outside the sandbox; the test must establish which do.
+- An agent can still leak data through an approved site, such as a push to someone else's GitHub repository.
+- Code that escapes the sandbox can read the server password and every login on the host. The planted Git filter has no tested fix.
+- OpenCode's terminals, formatters, plugins and own Git commands run outside the sandbox, and so do remote MCP servers.
+- Each project's own OpenCode configuration is turned off on the host, so automation agents must come from nix-config.
+- With both layers on, agent commands can't download from the Nix cache.
+- The full setup was never tested together. It must pass on the owner's PC before the host exists.

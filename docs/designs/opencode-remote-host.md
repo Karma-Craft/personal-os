@@ -1,10 +1,10 @@
 # OpenCode remote host — design
 
-> **Provisional design, not approval or evidence of readiness.** Nothing here has been tested, and everything is unverified unless stated otherwise. This document authorizes no AWS change, purchase or deployment. Provisioning, configuration changes on a live host and restore rehearsals are **Operations**: each needs explicit owner approval, and no paid resource is created before the owner approves a dated cost estimate.
+> **Provisional design, not approval or evidence of readiness.** Nothing has run on AWS, and everything is unverified unless stated otherwise. This document authorizes no AWS change, purchase or deployment. Provisioning, configuration changes on a live host and restore rehearsals are **Operations**: each needs explicit owner approval, and no paid resource is created before the owner approves a dated cost estimate.
 
 ## Outcome
 
-An always-on personal OpenCode server on one AWS EC2 instance in `us-east-2`, reachable only from the owner's Tailscale devices. The owner uses it from anywhere: from the OpenCode iPhone app when the laptops are off, from a browser, or from a macOS or Linux terminal with `opencode --server <url>`. The host is for consulting OpenCode, not heavy work. The owner's Linux PC and MacBook keep running OpenCode locally and do the heavy builds.
+An always-on personal OpenCode server on one AWS EC2 instance in `us-east-2`, reachable only from the owner's Tailscale devices. The owner uses it from anywhere: from the OpenCode iPhone app when the laptops are off, from a browser, or from a macOS or Linux terminal with `opencode --server <url>`. Its main job is to run the owner's scheduled OpenCode automations while the PC and laptops are off; the owner also consults OpenCode on it. It is not for heavy work. The owner's Linux PC and MacBook keep running OpenCode locally and do the heavy builds.
 
 One owner, one instance. No high availability and no multi-user support.
 
@@ -27,10 +27,10 @@ flowchart LR
   subgraph EC2[EC2 instance: no inbound security-group rules]
     Svc[OpenCode background service, listening on localhost only]
     Svc --> Repos[Repos and toolchains]
-    Svc --> MCP[Project-installed stdio MCP servers]
+    Svc --> MCP[Context7 MCP server]
     Svc --> Data[(OpenCode data and config on encrypted EBS)]
   end
-  EC2 -->|egress only| Net[Internet: AI providers, GitHub, package registries]
+  EC2 -->|outbound only, OpenCode limited to approved sites| Net[AI provider, GitHub, package registries, web search]
   Admin[Owner admin: Tailscale SSH; Session Manager break-glass] -.-> EC2
 ```
 
@@ -74,12 +74,12 @@ Checked read-only on 2026-12-31:
 - **Spend.** An AWS budget alert on actual and forecast spend, and an alert when the free-plan credits get low.
 - **Host.** CloudWatch alarms for instance status checks, disk, memory and `CPUCreditBalance`. Memory and disk need the CloudWatch agent.
 - **OpenCode.** The host checks `/api/info` locally and publishes a heartbeat metric every minute; an alarm fires when it stops, which also covers a dead host.
-- **Errors.** A failed systemd service, a blocked sandbox connection or OpenCode's remote access being switched on each publishes a metric with an alarm. All host metrics use the `CWAgent` namespace, the only one the instance role allows.
+- **Errors.** A failed systemd service, a connection refused by the approved-sites proxy or OpenCode's remote access being switched on (`remoteAccepted: true`, or a `remote` route, in `service.json`) each publishes a metric with an alarm. All host metrics use the `CWAgent` namespace, the only one the instance role allows.
 - **AWS account.** One CloudTrail trail to a private S3 bucket with expiry. EventBridge rules alert on Session Manager starts, snapshot sharing, security group changes and changes to the trail.
-- **DNS.** Route 53 Resolver DNS Firewall blocks AWS's managed threat lists and known tunnel services, and alerts on blocks. It sees only queries sent to the VPC resolver, so a host firewall rule blocks plain DNS to other servers, and Tailscale's "Override DNS servers" stays off. Encrypted DNS can still get around it, so the sandbox remains the main control.
+- **DNS.** Route 53 Resolver DNS Firewall blocks AWS's managed threat lists and known tunnel services, and alerts on blocks. It sees only queries sent to the VPC resolver, so a host firewall rule blocks plain DNS to other servers, and Tailscale's "Override DNS servers" stays off. It would also miss a tunnel reached through an approved site's name, so the [approved-sites list](#agent-confinement) remains the main control.
 - **Alerts** go to the owner by email through SNS. Aim to stay within the free 10 alarms and 10 custom metrics.
 - **Logs** stay on the host, with a size limit, because they can contain secrets or chat content. Shipping them to CloudWatch Logs can come later; it needs a role change.
-- **Not detected.** Data leaked through OpenCode's web reading or an approved site, and a stolen AI, GitHub or 1Password token used elsewhere. The owner therefore replaces the host's AI and GitHub keys every 3 months.
+- **Not detected.** Data leaked through an approved site, and a stolen AI, GitHub or 1Password token used elsewhere. The owner therefore replaces the host's AI and GitHub keys every 3 months.
 
 Rejected: Datadog (costs about as much as the host, and its agent needs memory the host lacks), GuardDuty (blocked, see above) and NextDNS through Tailscale (another provider, and it is built for the whole tailnet).
 
@@ -89,8 +89,10 @@ The host runs **NixOS** from a server-only `cloud-vm` host in the owner's nix-co
 
 - **Ownership.** Pulumi in this repository owns everything outside the operating system: the instance type, region and pinned NixOS AMI ID, plus Tailscale and 1Password items. nix-config owns everything inside it.
 - **Provider-neutral.** `hosts/cloud-vm/default.nix` has no cloud-provider settings. AWS specifics live beside it in `hosts/cloud-vm/hardware-aws.nix`, the way `hosts/nixos/hardware.nix` sits with the desktop host: the NixOS Amazon image module (boot, disks, drivers, EC2 metadata) and the Session Manager agent. Moving to another provider means a new hardware file and a new Pulumi stack, not changes to `cloud-vm`. The host record targets `x86_64-linux` because the owner's PC builds it.
-- **Reuse.** The host imports nix-config's shared Home Manager layer, so it gets the same OpenCode configuration, MCP servers and skills as the laptops. nix-config's `modules/nixos` is a desktop configuration (Hyprland, Steam, Ollama, firewall off), so it is first split into a base layer and a desktop layer; `cloud-vm` imports only the base.
-- **`cloud-vm` declares:** Tailscale with an auth-key file and Tailscale SSH; the firewall, including the rule that keeps the OpenCode user from EC2 metadata; the OpenCode service user; a systemd system service that runs OpenCode as that user from boot; Tailscale Serve; `/proc` mounted with `hidepid=invisible`; the swap file; and the one-shot unit that reads secrets with `op read`.
+- **Reuse.** The host imports nix-config's shared Home Manager layer, so it gets the same OpenCode configuration and skills as the laptops, but not their MCP servers (see **Connected tools**). nix-config's `modules/nixos` is a desktop configuration (Hyprland, Steam, Ollama, firewall off), so it is first split into a base layer and a desktop layer; `cloud-vm` imports only the base.
+- **Connected tools.** The host starts with the Context7 MCP server and OpenCode's web search. The automations need some of the owner's accounts, so those are added one at a time, by owner decision: Readwise first, Gmail near the end, and no Robinhood or bank accounts for now. Each automation runs as its own agent that is denied everything except the tools its job needs, read-only where possible, with Code Mode off because it has its own web access. This limits a prompt-injected agent, but not code that escapes the sandbox: every login on the host is readable by the OpenCode user, and remote MCP servers run outside the sandbox.
+- **Automations.** They use OpenCode's built-in scheduler, which stores them in its database, so the daily snapshots cover them. One dedicated "Automations" session creates them all, because most pause if their creating session is deleted. OpenCode records that a prompt automation started, not that it succeeded, so a missing result needs its own alert. They are added one at a time once the host is running; none is needed to build it. One trial, a read-only Readwise digest, ran correctly on the PC on 2026-12-31. Still to test on the host: the sandbox with automations, and memory while one runs during a chat.
+- **`cloud-vm` declares:** Tailscale with an auth-key file and Tailscale SSH; the firewall and the rest of the [agent confinement](#agent-confinement); the OpenCode service user; a systemd system service that runs OpenCode as that user from boot; Tailscale Serve; `/proc` mounted with `hidepid=invisible`; the swap file; and the one-shot unit that reads secrets with `op read`.
 - **Deployment.** The owner's PC builds the system and pushes it over Tailscale SSH (`nh os switch --target-host` or `nixos-rebuild --target-host`). The 1 GiB host never evaluates or builds the configuration. Patching means updating nix-config's pins and redeploying. Away from home, the owner deploys by connecting to the PC remotely, for example from the phone; the PC must be on. The owner considered a host large enough to build itself (`t4g.medium`, ~USD 32/month in total) on 2026-12-28 and kept this model to save money.
 
 ## OpenCode service
@@ -109,6 +111,25 @@ The service reads its settings from `~/.config/opencode/service.json`: `hostname
 - **Clients.** `opencode pair` prints single-use links that expire after 5 minutes. Paired sessions stay signed in until the server password changes, which signs out every session; browser cookies expire after 400 days (OpenCode Web docs, reviewed 2026-12-21). A captured session is therefore long-lived, and a password change is the only revocation primitive. Terminals connect with `opencode --server <url>` and `OPENCODE_PASSWORD`. Other HTTP clients use Basic auth with username `opencode`.
 - **Never run `opencode pair --remote`.** It exposes the server to the internet through OpenTunnel. Once its prompt has been accepted, later runs skip the prompt even after remote access is turned off, so the prompt is no safeguard. Keep `remote false`.
 
+## Agent confinement
+
+Two layers, per [ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md). A prototype on 2026-12-31 tested the parts below; the full set has not been tested together.
+
+**Approved-sites list.** A firewall sends all outbound traffic from the OpenCode user, its spare user IDs (100000-165535) and the Nix build users through a local proxy, and blocks everything else from them, including EC2 metadata. A rule for the OpenCode user alone leaked through both of the others.
+
+- The proxy checks the TLS server name as well as the requested name, because approved sites on a shared CDN also serve other sites.
+- `cache.nixos.org` is reachable only by the Nix daemon.
+- `nscd` is off, and `systemd-resolved` must be checked, because either can look up any name on an agent's behalf.
+- `opencode.service` requires the firewall rules, so OpenCode never runs without them (not tested).
+- **Starting list:** the AI provider, GitHub, npm, Context7 and the web search provider. Test each new site for the shared-CDN problem before approving it. System services such as Tailscale, Session Manager, the CloudWatch agent and 1Password run as other users and aren't on this list.
+
+**Sandbox.** The `opencode-sandbox` plugin, pinned to a reviewed commit, runs agent shell commands and local MCP servers under bubblewrap, and sends their traffic through the same proxy.
+
+- OpenCode's `shell` is a root-owned script that refuses to run, so commands are refused if the plugin fails to load.
+- `OPENCODE_DISABLE_PROJECT_CONFIG=1` stops a planted plugin. It also turns off each project's own OpenCode configuration, so automation agents come from nix-config.
+
+**Still to solve:** a Git filter planted in a nested repository runs outside the sandbox when OpenCode checks Git status, and can read the server password. Agent commands also can't download from the Nix cache.
+
 ## Tailscale
 
 - The instance joins the owner's free tailnet. Free-plan limits are unverified.
@@ -118,7 +139,7 @@ The service reads its settings from `~/.config/opencode/service.json`: `hostname
 - The host has no access to the owner's other devices.
 - **Admin access.** Day to day, the owner uses Tailscale SSH. AWS Session Manager is the break-glass path for when Tailscale fails on the node, for example after key expiry, a broken `tailscaled` upgrade, an access-rule mistake or a full disk. It needs only the instance role and the agent from `hardware-aws.nix`; no inbound rule.
 - **Instance role.** One inline policy written for this host, with no AWS-managed policies. Session Manager gets `ssm:UpdateInstanceInformation` and `ssmmessages:` `CreateControlChannel`, `CreateDataChannel`, `OpenControlChannel` and `OpenDataChannel`, [AWS's documented minimum](https://docs.aws.amazon.com/systems-manager/latest/userguide/getting-started-create-iam-instance-profile.html) without session logging. The CloudWatch agent gets `cloudwatch:PutMetricData`, limited to the `CWAgent` namespace. It has no Parameter Store or CloudWatch Logs access, so features such as Run Command or log shipping need their permissions added first.
-- **Role credentials.** A host firewall rule stops the OpenCode user from reaching the EC2 metadata service, which hands out the role's credentials.
+- **Role credentials.** The approved-sites firewall stops the OpenCode user, its spare user IDs and the Nix build users from reaching the EC2 metadata service, which hands out the role's credentials. A Nix build reached a stand-in for it in the prototype.
 
 ## Secrets
 
@@ -166,9 +187,9 @@ The host concentrates secrets: AI provider API keys, a GitHub fine-grained token
 |---|---|
 | One box holds many secrets and a full shell; a compromised session or agent can use all of them. | Narrow tokens (fine-grained GitHub token, provider keys with spend limits where available); separate Unix users per project service; no inbound rules; rotate on suspicion. |
 | App and web access share a single password. | Listen on localhost only; Tailscale Serve; Tailscale access rules; a long random password. |
-| An agent opens its own tunnel out, for example with `opencode pair --remote --yes`, which exposes the server through the `opentunnel.xyz` relay. No inbound rule or external scan (gate H2) can catch this. | Sandboxed agent commands, a tunnel-service blocklist, an alert if remote access is switched on, and low-value keys, per [ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md); gate H8. Data can still leak through OpenCode's web reading or an approved site. |
+| An agent opens its own tunnel out, for example with `opencode pair --remote --yes`, which exposes the server through the `opentunnel.xyz` relay. No inbound rule or external scan (gate H2) can catch this. | An approved-sites list for everything OpenCode does, sandboxed agent commands, an alert if remote access is switched on, and low-value keys, per [ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md); gate H8. Data can still leak through an approved site. |
 | Tailscale failure or node key expiry locks the owner out. | Key expiry disabled; Session Manager break-glass. |
-| Memory pressure on 1 GiB from language servers, MCP servers and agents; `t3.micro` is unverified for this workload and may not hold it. | Swap; memory alarm; resize to `t3.small`, then `t3.medium`. |
+| Memory pressure on 1 GiB from MCP servers, agents and automations. The prototype used 143 MiB idle and 450 MiB during `npm install`, but a small `nix run` ran out of memory without swap, and real models and projects will use more. | Swap; memory alarm; resize to `t3.small`, then `t3.medium`. |
 | The 1Password service-account token leaks from the host. | Read-only, scoped to one vault; root-owned `0600` file; rotate on suspicion. |
 | The Pulumi state bucket or passphrase is lost. | Bucket versioning; passphrase in 1Password. |
 | EBS snapshots retain secrets that rotation does not reach, and Pulumi state holds the secrets the stack generates. | Treat snapshots and state as secret material: restrict who can share or copy them, and re-snapshot after rotation. Gate H6 does not currently cover snapshots, the sessions database or Pulumi state. |
@@ -191,7 +212,7 @@ All gates are **open**. The reviews found that H2, H6 and H7 each prove less tha
 | **H5 Reboot persistence** | After a reboot, the service starts and the iPhone app reconnects without manual steps. |
 | **H6 Secret canaries** | Canary secrets don't appear in logs. |
 | **H7 Restore rehearsal** | With the original host stopped, a snapshot restore produces a working host. The two never run at once, because they share a Tailscale identity. |
-| **H8 Agent sandbox** | First on the owner's PC, then on the host: a sandboxed command can't reach an unapproved site, open a tunnel, read the server password or change the sandbox's own rules; approved sites and OpenCode's web reading still work; the alert fires when remote access is switched on. |
+| **H8 Agent confinement** | With the full setup on one machine, first in a VM on the owner's PC, then on the host: agent commands, OpenCode's web reading, Nix builds and an automation can't reach an unapproved site or open a tunnel; agent commands can't read the server password or change the rules; commands are refused if the plugin is missing, and OpenCode doesn't start without the firewall rules; the planted Git filter is fixed, or the owner accepts it in writing; approved sites and web search still work; the alert fires when remote access is switched on. |
 | **H9 Emergency access** | With Tailscale stopped on the host, the owner opens a Session Manager terminal from the PC. The OpenCode user can't get the instance role's credentials from the metadata service, and the CloudWatch agent still reports memory and disk. |
 | **H10 1Password recovery** | The owner confirms that a current printed Emergency Kit is stored offline, before any paid resource. |
 | **H11 Alerts** | A test of each alert type reaches the owner's email: a stopped OpenCode service, a failed service, a blocked DNS lookup and a Session Manager start. |
@@ -215,7 +236,8 @@ All decisions are made. Recorded by the owner:
 | Egress | Public IPv4, no inbound rules, no NAT gateway | 2026-12-07 |
 | Admin access | Tailscale SSH; Session Manager break-glass | 2026-12-07 |
 | Device access | iPhone, iPad, MacBook and Linux PC only; device approval on; no access from the host back to them | 2026-12-30 |
-| Agent escape | Sandboxed agent commands, tunnel blocklist, alert and low-value keys ([ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md)) | 2026-12-30 |
+| Agent escape | Approved-sites list as the main control, sandboxed agent commands as the second layer, alert and low-value keys ([ADR-0014](../adr/0014-sandbox-agent-commands-on-the-remote-host.md)) | 2026-12-30, 2026-12-31 |
+| Web access | Approved sites and web search only; no general web reading | 2026-12-31 |
 | Bootstrap | First deploy from the PC over SSH through Session Manager to the stock NixOS AMI; no custom AMI, no secrets in user data | 2026-12-30 |
 | Instance role | One minimal inline policy for Session Manager and `CWAgent` metrics; the OpenCode user can't reach the role's credentials | 2026-12-31 |
 | OpenCode mode | Background service run by systemd, on localhost behind Tailscale Serve | 2026-12-07, 2026-12-31 |
@@ -227,6 +249,9 @@ All decisions are made. Recorded by the owner:
 | Obsidian notes | None on this host: no mirror, LiveSync database or vault keys ([ADR-0015](../adr/0015-keep-the-vault-off-the-remote-host.md)) | 2026-12-31 |
 | Backups | Daily snapshots kept 7 days, same account and Region | 2026-12-31 |
 | Monitoring and detection | CloudWatch with SNS email, CloudTrail, DNS Firewall; logs stay on the host; new AI and GitHub keys every 3 months | 2026-12-31 |
+| Main purpose | Scheduled OpenCode automations; consulting is secondary | 2026-12-31 |
+| Automations | OpenCode's built-in scheduler, not separate programs or Claude's cloud scheduler; added one at a time after the host is running | 2026-12-31 |
+| Connected tools | Context7 and web search, then accounts added one at a time for automations; no Robinhood or bank accounts for now | 2026-12-31 |
 | AWS account plan | Stay on the free plan; upgrade by 2027-05-01; don't activate advanced features | 2026-12-31 |
 | Restore rehearsal | Required once | 2026-12-07 |
 | Savings Plan | Not now; revisit after one to two months | 2026-12-07 |
