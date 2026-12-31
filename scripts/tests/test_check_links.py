@@ -102,6 +102,10 @@ class CheckLinksTest(unittest.TestCase):
         (self.repo / ".git" / "index").write_bytes(b"not an index")
         self.assertNotEqual(self.run_in_repo(sys.executable, "-I", str(SCRIPT)).returncode, 0)
 
+    def test_only_markdown_is_checked(self):
+        result = self.check({"a.py": "# [x](gone.md)\n"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
