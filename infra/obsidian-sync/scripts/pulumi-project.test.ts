@@ -8,8 +8,10 @@ import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -17,6 +19,7 @@ import {
 import { tmpdir } from "node:os";
 import * as Path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 const sharedRef = "op://Cloud Services/pulumi-passphrase-personal-os/password";
 
@@ -301,6 +304,7 @@ describe("a project whose Pulumi.yaml names no usable passphrase item", () => {
     ["a path", "passphraseItem: x/y", "passphraseItem must be"],
     ["a full reference", "passphraseItem: op://Private/x/password", "passphraseItem must be"],
     ["two words", "passphraseItem: x y", "passphraseItem must be"],
+    ["a quoted title", 'passphraseItem: "x"', "passphraseItem must be"],
     ["two items", "passphraseItem: x\npassphraseItem: y", "passphraseItem must be"],
   ])("stops before op or pulumi given %s", (_case, extra, message) => {
     setup("invented", inventedManifest(extra));
@@ -315,5 +319,30 @@ describe("a project whose Pulumi.yaml names no usable passphrase item", () => {
       expect(result.calls("pulumi")).toEqual([]);
       expect(result.calls("bun")).toEqual([]);
     }
+  });
+});
+
+// A new project is easily made by copying one of these, item and all.
+describe("the projects in infra/", () => {
+  const infra = Path.join(repoRoot, "infra");
+  const items = readdirSync(infra)
+    .filter((project) => existsSync(Path.join(infra, project, "Pulumi.yaml")))
+    .map((project) => {
+      const manifest = parse(readFileSync(Path.join(infra, project, "Pulumi.yaml"), "utf8"));
+      return { project, item: manifest.passphraseItem };
+    });
+
+  it("each name a passphrase item", () => {
+    expect(items.filter(({ item }) => typeof item !== "string")).toEqual([]);
+  });
+
+  it("share no item, except the two Obsidian projects", () => {
+    const sharing = items.filter(({ project, item }) =>
+      items.some((other) => other.project !== project && other.item === item),
+    );
+    expect(sharing.map(({ project }) => project).toSorted()).toEqual([
+      "obsidian-backup",
+      "obsidian-sync",
+    ]);
   });
 });

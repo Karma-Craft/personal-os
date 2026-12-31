@@ -7,8 +7,8 @@ runtime:
   options:
     packagemanager: bun
 # The 1Password item in "Cloud Services" that holds this project's passphrase.
-# scripts/pulumi reads it; Pulumi ignores it. The stack is encrypted with this
-# passphrase, so naming another item makes its secrets unreadable.
+# scripts/pulumi reads it; Pulumi ignores it. A new project needs its own item.
+# Never change it once the stack exists: its secrets would become unreadable.
 passphraseItem: pulumi-passphrase-personal-os
 config:
   aws:region: us-east-2
