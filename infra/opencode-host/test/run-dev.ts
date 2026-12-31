@@ -23,6 +23,8 @@ export function runDev(): Promise<DevStack> {
         "aws:ec2/internetGateway:InternetGateway": () => ({ id: "igw-mock" }),
         "aws:ec2/routeTable:RouteTable": () => ({ id: "rtb-mock" }),
         "aws:ec2/securityGroup:SecurityGroup": () => ({ id: "sg-mock" }),
+        "aws:iam/role:Role": ({ name }) =>
+          name === "opencode-host" ? { id: "instance-role-mock" } : {},
       },
     },
     // index.ts registers resources on import, so import it after the mocks.
