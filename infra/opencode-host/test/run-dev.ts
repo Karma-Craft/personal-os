@@ -31,6 +31,12 @@ const signInItems: Record<string, object> = {
   },
 };
 
+// The tailnet: one of the Owner's devices, and the host.
+const tailnetDevices = [
+  { nodeId: "node ID of a laptop", tags: [] },
+  { nodeId: "node ID of the host", tags: ["tag:opencode-host"] },
+];
+
 export type DevStack = MockedStack<typeof Index>;
 
 /** Runs `dev`, with any `overrides` to its committed config. */
@@ -82,6 +88,16 @@ export function runDevModule<T>(
           sections: settingsItem[`${vault}/${title}`],
           ...signInItems[`${vault}/${title}`],
         }),
+        "tailscale:index/getDevices:getDevices": ({ filters }, _, provider) => {
+          // Without the OAuth client, Tailscale refuses to answer.
+          if (!provider) throw new Error("getDevices without the signed-in provider");
+          const [{ name, values }] = filters;
+          return {
+            devices: tailnetDevices.filter(
+              ({ tags }) => name === "tags" && tags.some((tag) => values.includes(tag)),
+            ),
+          };
+        },
       },
     },
     load,

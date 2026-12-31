@@ -15,6 +15,8 @@ export interface RegisteredResource {
   inputs: Inputs;
   /** The explicit provider, as `<urn>::<id>`; empty for the default provider. */
   provider?: string;
+  /** Whether Pulumi leaves the real thing alone when the resource goes away. */
+  retainOnDelete: boolean;
 }
 
 const resourceKey = (type: string, name: string) => `${type}::${name}`;
@@ -40,10 +42,11 @@ export interface MockStackOptions {
     (resource: RegisteredResource, config: StackConfig) => { id?: string; state?: Inputs }
   >;
   /**
-   * Provider function results by token. An unmocked call fails, and
-   * `runMockedStack` then rejects with `calls with no mock: <tokens>`.
+   * Provider function results by token. `provider` is as in
+   * `RegisteredResource`. An unmocked call fails, and `runMockedStack` then
+   * rejects with `calls with no mock: <tokens>`.
    */
-  calls?: Record<string, (inputs: Inputs, config: StackConfig) => Inputs>;
+  calls?: Record<string, (inputs: Inputs, config: StackConfig, provider?: string) => Inputs>;
 }
 
 export interface MockedStack<T> {
@@ -84,11 +87,13 @@ export async function runMockedStack<T>(
   );
   const registered: RegisteredResource[] = [];
   const unmocked = new Set<string>();
+  const retained = new Set<string>();
 
   await Pulumi.runtime.setMocks(
     {
       newResource: ({ type, name, inputs, provider }) => {
-        const resource = { type, name, inputs, provider };
+        const retainOnDelete = retained.has(resourceKey(type, name));
+        const resource = { type, name, inputs, provider, retainOnDelete };
         registered.push(resource);
         const computed = options.state?.[type]?.(resource, config) ?? {};
         return {
@@ -96,7 +101,7 @@ export async function runMockedStack<T>(
           state: { ...inputs, ...computed.state },
         };
       },
-      call: ({ token, inputs }) => {
+      call: ({ token, inputs, provider }) => {
         const call = options.calls?.[token];
         if (!call) {
           unmocked.add(token);
@@ -105,13 +110,22 @@ export async function runMockedStack<T>(
           const message = `call ${token} has no mock`;
           throw Object.assign(new Error(message), { details: message });
         }
-        return call(inputs, config);
+        return call(inputs, config, provider);
       },
     },
     project,
     options.stack,
   );
   Pulumi.runtime.setAllConfig(config);
+  // Pulumi doesn't pass `retainOnDelete` to the mocks, so note it from each
+  // request on its way to them.
+  const monitor: any = Pulumi.runtime.getMonitor();
+  const registerResource = monitor.registerResource.bind(monitor);
+  monitor.registerResource = (request: any, callback: unknown) => {
+    if (request.getRetainondelete())
+      retained.add(resourceKey(request.getType(), request.getName()));
+    return registerResource(request, callback);
+  };
 
   const program = await load();
   // Drains the queue of pending resource registrations. Nothing registers

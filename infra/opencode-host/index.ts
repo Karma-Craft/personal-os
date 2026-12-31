@@ -6,6 +6,7 @@ import { createAlertTopicPolicy } from "./alerts";
 import "./audit-trail";
 import "./generated-secrets";
 import "./host-alarms";
+import "./host-device";
 import "./instance-role";
 import "./network";
 import "./region-defaults";
