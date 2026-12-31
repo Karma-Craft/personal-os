@@ -157,6 +157,9 @@ case "$cmd" in
   up | destroy | refresh | import | cancel | state) masking=(--no-masking) ;;
 esac
 
+# With these set, the 1Password provider logs passwords, and Pulumi writes secrets to a file.
+unset TF_LOG PULUMI_DEBUG_GRPC
+
 # -C runs Pulumi in the project directory without changing this shell's, so
 # Pulumi resolves relative path arguments from the project directory.
 export PULUMI_CONFIG_PASSPHRASE="$passphrase_ref"
