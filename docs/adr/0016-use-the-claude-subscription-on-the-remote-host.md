@@ -9,12 +9,13 @@ Chats and scheduled automations on the remote host all use Claude, through OpenC
 
 ## Accepted risk
 
-Anthropic's terms don't clearly cover unattended jobs run through OpenCode. The owner read both passages and accepted the risk:
+Anthropic's terms don't clearly cover unattended jobs run through OpenCode. The owner accepted that risk after seeing the first two passages below. The third was found afterwards and raised with the owner:
 
 - The [consumer terms](https://www.anthropic.com/legal/consumer-terms) forbid access "through automated or non-human means", except with an API key "or where we otherwise explicitly permit it".
 - Claude Code's [authentication docs](https://code.claude.com/docs/en/authentication) offer the token "For CI pipelines, scripts, or other environments where interactive browser login isn't available".
+- Claude Code's [legal page](https://code.claude.com/docs/en/legal-and-compliance) says subscription sign-in "is designed to support ordinary use of Claude Code and other native Anthropic applications". OpenCode starts the real `claude` program, but isn't an Anthropic application.
 
-Both were checked on 2026-12-31.
+All were checked on 2026-12-31.
 
 ## Considered options
 
