@@ -83,6 +83,10 @@ scripts can't state:
   read the working tree. A partially staged file can pass while its staged
   version is unformatted, and an unrelated unformatted edit in the same
   project blocks the commit.
+- **Markdown links:** both hooks first run
+  [`check_links.py`](../scripts/check_links.py) over all tracked Markdown. It
+  fails on a relative link or heading anchor that does not resolve to a tracked
+  file, and skips external URLs.
 - **Clean tree on push:** pre-push refuses to run while the working tree has
   uncommitted or untracked changes. The Checks read the working tree, but Git
   pushes commits, so stray edits could make a broken commit pass.

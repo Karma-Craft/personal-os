@@ -64,9 +64,9 @@ style guide the local copy does not load.
 
 `linear-issue` is local, with no upstream to compare against. It holds the
 issue template (`ISSUE-TEMPLATE.md`) and creates or rewrites every Linear
-issue, with metadata verified against live Linear data. The template sits
-beside the skill, not in `docs/agents/`, because `opencode.json` loads every
-`docs/agents/*.md` into every session.
+issue, with metadata verified against live Linear data. The template and the
+Linear call reference (`LINEAR-CALLS.md`) sit beside the skill, so they load
+only with it.
 
 Discovery needs OpenCode only; publishing approved work needs the normal
 Linear access. Implementation uses the target project's own tools; review
@@ -103,64 +103,20 @@ the Check below. Do not run a global installer.
 
 ## Clean-clone Check
 
-Run from the source checkout with Bash, Git, OpenCode v2.3.0 or later (last
-run with v2.6.7), `curl`, and `jq`. The OpenCode CLI has no `debug skill`
-subcommand; use the [Skill API][api] via the CLI's private loopback server.
-The isolated HOME and XDG directories exclude globally installed skills and
-credentials. This lists definitions; it does not invoke a model or publish
-anything.
+After committing a skill change, run from the repo root:
 
-```bash
-(
-  set -eu
-  repo="$(pwd -P)"
-  commit="$(git rev-parse HEAD)"
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/personal-os-skills.XXXXXX")"
-  pid=
-  trap '[ -z "$pid" ] || { kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; }; rm -rf "$tmp"' EXIT
-  git clone --quiet --no-local "$repo" "$tmp/repo"
-  git -C "$tmp/repo" checkout --quiet --detach "$commit"
-  cd "$tmp/repo"
-  test "$(git rev-parse HEAD)" = "$commit"
-  test -z "$(git status --porcelain)"
-  mkdir "$tmp/home"
-  opencode --version
-  password=disposable-local-check
-  env -i PATH="$PATH" HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" \
-    XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state" XDG_CACHE_HOME="$tmp/cache" \
-    OPENCODE_DISABLE_AUTOUPDATE=true OPENCODE_DISABLE_MODELS_FETCH=true \
-    OPENCODE_SERVER_PASSWORD="$password" \
-    opencode serve --hostname 127.0.0.1 --port 0 > "$tmp/server.log" 2>&1 &
-  pid=$!
-  expected='["code-review","codebase-design","diagnosing-bugs","domain-modeling","grill-with-docs","grilling","implement","linear-issue","pr","retro","tdd","to-spec","to-tickets"]'
-  discovered() {
-    jq -er --arg root "$(pwd -P)/.opencode/skills/" --argjson expected "$expected" '
-      [.data[] | select(.path | startswith($root))] |
-      select((map(.id) | sort) == $expected and
-        all(.[]; .path == ($root + .id + "/SKILL.md"))) | .[].id
-    ' "$tmp/skills.json"
-  }
-  # Definitions register asynchronously. Wait for the full set, not HTTP 200.
-  for ((attempt = 1; attempt <= 50; attempt++)); do
-    url="$(sed -n 's/^server listening on \(http:\/\/127\.0\.0\.1:[0-9]*\)$/\1/p' "$tmp/server.log")"
-    if [ -n "$url" ] &&
-      curl -fsSG --max-time 2 -u "opencode:$password" \
-        --data-urlencode "location[directory]=$(pwd -P)" "$url/api/skill" \
-        > "$tmp/skills.json" && discovered; then
-      break
-    fi
-    kill -0 "$pid"
-    sleep 0.2
-  done
-  test "$attempt" -le 50
-  git diff-tree --check HEAD^ HEAD
-)
+```sh
+moon run scripts:skills
 ```
 
-The Check prints each expected name once, with definitions resolved to the
-fresh clone (built-ins may also be present). When changing a skill, follow
-its relative Markdown links in that clone and confirm each supporting file
-and repo guide exists. Compare the local license against `git show
+[`check-skills.sh`](../../scripts/check-skills.sh) clones `HEAD` and asks
+OpenCode's [Skill API][api] which skills it discovers (the CLI has no `debug
+skill` subcommand). Every directory under `.opencode/skills/` must be found,
+with its definition in the clone; built-ins may also be present. It was last
+run with OpenCode v2.6.7.
+
+The link check in the Git hooks covers each skill's relative Markdown links.
+Compare the local license against `git show
 <pinned-revision>:LICENSE` in an upstream checkout before accepting vendor
 updates.
 

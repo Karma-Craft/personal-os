@@ -13,6 +13,9 @@ Run unsupported commands directly. Treat nonzero exit codes as failures.
 
 ## Agent skills
 
+Before adding or changing a skill, see [opencode-skills.md](docs/agents/opencode-skills.md).
+Before running `/verify-change`, see [verify-change.md](docs/agents/verify-change.md).
+
 ### Issue tracker
 Track this repo’s issues in Linear. Before reading, creating, or updating a ticket, see [issue-tracker.md](docs/agents/issue-tracker.md).
 

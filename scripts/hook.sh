@@ -40,7 +40,10 @@ case "$hook" in
     # committed, and without it Git commands would read the old one. GIT_DIR is
     # also set in a linked worktree, so a `format` task must not run Git against
     # another repository.
-    in_devenv moon run :format --affected=local --status=staged --status=modified --cache off
+    # The link check runs on every commit: deleting or renaming any file can
+    # break a Markdown link, so it has no useful affected set.
+    in_devenv bash -c 'python3 -I scripts/check_links.py &&
+      exec moon run :format --affected=local --status=staged --status=modified --cache off'
     ;;
   pre-push)
     # Git exports repo-local variables such as GIT_DIR to hooks (always in a
@@ -52,7 +55,7 @@ case "$hook" in
     require_clean_tree
     # The report shows findings without failing. It fails, and stops the push,
     # only when it could not run. See docs/advisory-checks.md.
-    in_devenv bash -c 'moon run :format :lint :test && exec bash scripts/change-report.sh'
+    in_devenv bash -c 'python3 -I scripts/check_links.py && moon run :format :lint :test && exec bash scripts/change-report.sh'
     ;;
   *)
     echo "hooks: unknown hook '$hook'" >&2

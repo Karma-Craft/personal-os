@@ -21,6 +21,7 @@ tasks:
       - '**/*'
       - '/scripts/change-report.sh'
       - '/scripts/hook.sh'
+      - '/scripts/check_links.py'
       - '/scripts/reports.nix'
       - '/scripts/reports/*'
       # The languages' tests use these projects' own tasks.

@@ -19,8 +19,15 @@ class Age(unittest.TestCase):
 
 function withHook(repo: Repository): void {
   const scripts = Path.join(import.meta.dirname, "..");
-  const copied = ["hook.sh", "change-report.sh", ...globSync("change-report/*", { cwd: scripts })];
-  for (const name of copied.filter((path) => /\.(ts|sh)$/.test(path) && !/\.test\./.test(path))) {
+  const copied = [
+    "hook.sh",
+    "check_links.py",
+    "change-report.sh",
+    ...globSync("change-report/*", { cwd: scripts }),
+  ];
+  for (const name of copied.filter(
+    (path) => /\.(ts|sh|py)$/.test(path) && !/\.test\./.test(path),
+  )) {
     cpSync(Path.join(scripts, name), Path.join(repo.root, "scripts", name));
   }
   repo.commit({ ".gitignore": ".cache/\n.moon/cache/\n__pycache__/\n" });
@@ -74,6 +81,15 @@ describe("git push", () => {
     repo.commit({ ...weak, "apps/shop/test_age.py": "raise SystemExit(1)\n" });
     const { output, pushed } = await push(repo);
     expect(output).not.toContain("Change report");
+    expect(pushed).toBe(false);
+  });
+
+  it("stops on a broken Markdown link", async ({ repository, expect }) => {
+    const repo = repository(python);
+    withHook(repo);
+    repo.commit({ "apps/shop/README.md": "[gone](gone.md)\n" });
+    const { output, pushed } = await push(repo);
+    expect(output).toContain("no tracked file at gone.md");
     expect(pushed).toBe(false);
   });
 

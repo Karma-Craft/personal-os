@@ -25,7 +25,12 @@
     }
   },
   "instructions": [
-    "docs/agents/*.md"
+    "docs/agents/bounded-review.md",
+    "docs/agents/coding-conventions.md",
+    "docs/agents/domain.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
+    "docs/agents/version-control.md"
   ],
   "formatter": {
     "oxfmt": {}
