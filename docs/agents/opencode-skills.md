@@ -58,7 +58,7 @@ style guide the local copy does not load.
 | `tdd` | `skills/engineering` | Includes `tests.md` and `mocking.md`; uses local Check boundary and loads `codebase-design` for unsettled interfaces. |
 | `codebase-design` | `skills/engineering` | Includes `DEEPENING.md` and `DESIGN-IT-TWICE.md`; respects local project ownership and moon orchestration. |
 | `diagnosing-bugs` | `skills/engineering` | Disposable fixture loop; manual fallback replaces the upstream shell template. |
-| `code-review` | `skills/engineering` | Linear spec lookup, independent reviewers, read-only by default. |
+| `code-review` | `skills/engineering` | Linear spec lookup, independent reviewers, read-only by default; runs the change report first and answers its findings. |
 | `pr` | `skills/engineering` | Adapts upstream guidance to the existing PR template; includes `CREDITS.md`. |
 | `retro` | `skills/engineering` | Evidence and owner approval; no `writing-for-agents` runtime dependency. |
 

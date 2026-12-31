@@ -19,12 +19,12 @@ Use this at the implementation and TDD seam, before independent review:
    requires a broader change. If a red/green cycle is impractical, explain why
    and record the alternative evidence.
 3. **Practice:** run the narrowest relevant safe Checks and inspect the diff.
-   When useful and supported for the changed code, inspect individual Crapper,
-   Dryer, or Mutator findings using [local advisory reports](../advisory-checks.md).
-   Judge each finding against the source and tests, not a score: reports are
-   advisory and have no pass thresholds. Follow the documented isolation and
-   safety constraints; a Check and its dependencies must never perform an
-    Operation.
+   Once the work is committed, run the [change report](../advisory-checks.md),
+   which reads only the commit, and answer each finding: fixed, test added, or
+   accepted with a reason. The coordinator does this for an implementer that may
+   not commit. Judge a finding against the source and tests, not a score: no
+   score is a pass mark. A Check and its dependencies must never perform an
+   Operation.
 4. **Documentation impact:** assess each category against the actual change:
    domain terms and boundaries in `GLOSSARY.md`; durable decisions in the
    relevant `docs/adr/` decision, using
@@ -41,6 +41,16 @@ Use this at the implementation and TDD seam, before independent review:
 Self-verification supports the roles below; it does not replace independent
 review. Issue tracking remains in Linear, and branch and PR actions follow
 [version control](version-control.md). Push and merge require explicit direction.
+
+## Change report
+
+Before either review starts, the coordinator runs the
+[change report](../advisory-checks.md) on the reviewed commit, in a checkout of
+it, and gives both reviewers the whole output and the answers given so far.
+Reviewers use it as evidence and check that every finding has one answer: fixed,
+test added, or accepted with a reason. If the report is missing, `INCOMPLETE`, `FAILED` or `SKIPPED`, the review
+says so and names what wasn't checked; it never calls the report clean. For a
+large change, raise `CHANGE_REPORT_SECONDS` to finish it.
 
 ## Roles
 
@@ -123,6 +133,8 @@ Each handoff records:
   fixed findings.
 - Findings with location, rationale, and disposition; distinguish no findings
   from blocked or unperformed review.
+- The change report of the reviewed commit and the answer to each finding, or
+  why it is missing or unfinished.
 - Exact Checks attempted, their results, and Checks not run with reasons.
 - Changed files, unresolved questions, limitations, and risks for the owner.
 - Documentation impact for domain terms, durable decisions, and workflows or

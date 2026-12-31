@@ -58,7 +58,14 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
-### 4. Spawn both sub-agents in parallel
+### 4. Run the change report
+
+Run `scripts/change-report.sh <fixed-point>` in a checkout of the reviewed commit,
+check that its `Change report` line names that commit, and keep the whole output.
+The [review contract](../../../docs/agents/bounded-review.md#change-report) says
+who gets it, and what to do when it is unfinished or missing.
+
+### 5. Spawn both sub-agents in parallel
 
 Run both axes with independent reviewers in fresh contexts. Collect both
 results before finishing. If independent review is unavailable, report which
@@ -68,20 +75,27 @@ unless separately requested.
 **Standards sub-agent prompt** should include:
 
 - The full diff command and commit list.
+- The change report's whole output, and any answers already given to its findings.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
 - The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces."
 
 **Spec sub-agent prompt** should include:
 
 - The diff command and commit list.
+- The change report's whole output, and any answers already given to its findings:
+  a change that no test notices can mean an untested requirement.
 - The path or fetched contents of the spec.
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
-### 5. Aggregate
+### 6. Aggregate
 
 Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+
+Add a `## Change report` section with one line per finding and its answer: fixed,
+test added, or accepted with a reason. List findings without an answer as open. If
+the report is missing or unfinished, say so there.
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 

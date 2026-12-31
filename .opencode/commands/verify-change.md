@@ -26,10 +26,12 @@ Coordinate in this primary session: $ARGUMENTS
    applicable repository instructions, domain and ADR guidance, workflow/Check
    docs, and applicable binary evidence. Record relevant absences at the fixed
    revision. Never substitute working-tree context or omit truncated material.
-4. Launch `change-standards-reviewer` and `change-spec-reviewer` independently
-   with the same complete evidence and actual spec. Supply requested context
-   from the fixed revisions to both; update and verify the bundle. Wait for
-   both reports and check that each assessed its assigned axis and all three
+4. Run `scripts/change-report.sh` with the base on the reviewed head, as
+   `docs/agents/bounded-review.md` says. Then launch `change-standards-reviewer`
+   and `change-spec-reviewer` independently with the same complete evidence, the
+   report's whole output with the answers to its findings, and the actual spec.
+   Supply requested context from the fixed revisions to both; update and verify
+   the bundle. Wait for both reports and check that each assessed its assigned axis and all three
    documentation categories.
 5. If authorized and the reviews are complete, launch `change-fixer` at most
    once with selected findings, exact scope, and safe Checks. Wait for its
