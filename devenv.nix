@@ -33,7 +33,7 @@
   env.CODEGRAPH_TELEMETRY = "0";
 
   enterShell = ''
-    if [[ $- == *i* && -z "''${CI:-}" ]]; then
+    if [[ $- == *i* ]]; then
       bash "$DEVENV_ROOT/scripts/setup-shell.sh"
       bash "$DEVENV_ROOT/scripts/install-hooks.sh"
     fi
