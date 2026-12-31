@@ -98,6 +98,8 @@ const resources: Record<string, string[]> = {
     "aws:cloudwatch/eventRule:EventRule::opencode-host-snapshot-policy-error",
     "aws:cloudwatch/eventTarget:EventTarget::opencode-host-snapshot-policy-error",
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-snapshot-missing",
+    "aws:iam/role:Role::opencode-host-snapshot-policy-error",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host-snapshot-policy-error",
   ],
   snapshots: [
     "aws:dlm/lifecyclePolicy:LifecyclePolicy::opencode-host",

@@ -1,7 +1,8 @@
 // Emails about the daily snapshots: none completed for 36 hours, or the policy
 // that takes them broke.
 import * as AWS from "@pulumi/aws";
-import { alertTopic, allowAlertPublisher } from "./alerts";
+import { alertTopic } from "./alerts";
+import { emailOnEvent } from "./email-on-event";
 
 // Only counts snapshots, through its `MatchedEvents` metric, so it has no target.
 // Any snapshot in this account and Region counts, not only the host's: its disk
@@ -39,29 +40,20 @@ new AWS.cloudwatch.MetricAlarm("opencode-host-snapshot-missing", {
   okActions: [alertTopic.arn],
 });
 
-const policyError = new AWS.cloudwatch.EventRule("opencode-host-snapshot-policy-error", {
+emailOnEvent({
+  name: "opencode-host-snapshot-policy-error",
   description: "Emails when a snapshot policy enters its error state",
-  eventPattern: JSON.stringify({
+  pattern: {
     source: ["aws.dlm"],
     "detail-type": ["DLM Policy State Change"],
     detail: { state: ["ERROR"] },
-  }),
-});
-
-allowAlertPublisher({
-  sid: "SnapshotPolicyErrors",
-  service: "events.amazonaws.com",
-  condition: { ArnEquals: { "aws:SourceArn": policyError.arn } },
-});
-
-new AWS.cloudwatch.EventTarget("opencode-host-snapshot-policy-error", {
-  rule: policyError.name,
-  arn: alertTopic.arn,
-  inputTransformer: {
-    inputPaths: { cause: "$.detail.cause" },
-    // EventBridge wants the text as a quoted JSON string.
-    inputTemplate: JSON.stringify(
-      "The daily snapshot policy is in its error state, so the host may get no new backups. Cause: <cause>. First: fix that cause, then open Lifecycle Manager in the EC2 console and check that the policy is enabled.",
-    ),
   },
+  // AWS's own text. The causes it documents hold no quote; one that did would
+  // stop this email, and the missing snapshot alarm would be the one to notice.
+  paths: { cause: "$.detail.cause" },
+  lines: [
+    "What: the daily snapshot policy is in its error state, so the host may get no new backups.",
+    "Cause: <cause>",
+    "First: fix that cause, then open Lifecycle Manager in the EC2 console and check that the policy is enabled.",
+  ],
 });

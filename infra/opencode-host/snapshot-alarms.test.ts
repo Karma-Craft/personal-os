@@ -119,30 +119,23 @@ describe("snapshot policy error", () => {
 
   it("emails the cause, then what to do first", () => {
     const target = stack.resource("aws:cloudwatch/eventTarget:EventTarget", ruleName);
-    expect(target).toMatchObject({ rule: `name of ${ruleName}`, arn: topicArn });
+    expect(target).toMatchObject({
+      rule: `name of ${ruleName}`,
+      arn: topicArn,
+      roleArn: `arn of ${ruleName}`,
+    });
 
     const { inputPaths, inputTemplate } = target.inputTransformer;
     expect(inputPaths).toEqual({ cause: "$.detail.cause" });
-    // EventBridge accepts a text only as a quoted JSON string.
-    const email = JSON.parse(inputTemplate).replace("<cause>", policyError.detail.cause);
-    expect(email).toMatch(
-      /snapshot policy[^]*Role provided does not have sufficient permissions[^]*\. First: [^]+\.$/,
-    );
-    expect(email).not.toMatch(/[<>]/);
-  });
-
-  it("is the only rule that may publish, by its own ARN", () => {
-    const { policy } = stack.resource("aws:sns/topicPolicy:TopicPolicy", "opencode-host-alerts");
-    // A rule target's `aws:SourceArn` is the rule's ARN, which holds the account:
-    // https://docs.aws.amazon.com/eventbridge/latest/userguide/cross-service-confused-deputy-prevention.html
-    expect(JSON.parse(policy).Statement).toContainEqual({
-      Sid: "SnapshotPolicyErrors",
-      Effect: "Allow",
-      Principal: { Service: "events.amazonaws.com" },
-      Action: "sns:Publish",
-      Resource: topicArn,
-      Condition: { ArnEquals: { "aws:SourceArn": `arn of ${ruleName}` } },
-    });
-    expect(policy).not.toContain("opencode-host-snapshot-completed");
+    // EventBridge wants text on several lines as one quoted string per line.
+    const email = inputTemplate
+      .replace("<cause>", policyError.detail.cause)
+      .split("\n")
+      .map((line: string) => JSON.parse(line));
+    expect(email).toEqual([
+      expect.stringMatching(/^What: .*snapshot policy.*\.$/),
+      "Cause: Role provided does not have sufficient permissions",
+      expect.stringMatching(/^First: .+\.$/),
+    ]);
   });
 });
