@@ -30,7 +30,8 @@ export interface MockStackOptions {
   config?: Record<string, string>;
   /**
    * Provider-computed values by resource type, such as an ARN. They are
-   * merged over the resource's inputs. Other types echo their inputs.
+   * merged over the resource's inputs. Other types echo their inputs. Without
+   * an `id`, a resource's ID is its `type::name`, so no two share one.
    */
   state?: Record<
     string,
@@ -87,7 +88,7 @@ export async function runMockedStack<T>(
         registered.push(resource);
         const computed = options.state?.[type]?.(resource, config) ?? {};
         return {
-          id: computed.id ?? `${name}-id`,
+          id: computed.id ?? resourceKey(type, name),
           state: { ...inputs, ...computed.state },
         };
       },

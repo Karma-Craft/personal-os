@@ -46,7 +46,7 @@ describe("snapshot role", () => {
   it("is separate from the instance's", () => {
     expect(policy.executionRoleArn).toBe("arn of opencode-host-snapshots");
     const profile = stack.resource("aws:iam/instanceProfile:InstanceProfile", "opencode-host");
-    expect(profile.role).not.toBe("snapshot-role-mock");
+    expect(profile.role).toBe("aws:iam/role:Role::opencode-host");
   });
 
   it("can be assumed only by this account's snapshot policies", () => {
@@ -68,7 +68,7 @@ describe("snapshot role", () => {
 
   it("can only take, tag and delete snapshots", () => {
     const rolePolicy = stack.resource("aws:iam/rolePolicy:RolePolicy", "opencode-host-snapshots");
-    expect(rolePolicy.role).toBe("snapshot-role-mock");
+    expect(rolePolicy.role).toBe("aws:iam/role:Role::opencode-host-snapshots");
     expect(JSON.parse(rolePolicy.policy).Statement).toEqual([
       {
         Sid: "ManageSnapshots",

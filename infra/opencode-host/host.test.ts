@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { type Inputs, isProtected, outputValue, secretInput } from "./test/pulumi-mocks";
 import { type DevStack, runDev } from "./test/run-dev";
 
@@ -47,8 +47,10 @@ describe("instance", () => {
   });
 
   it("sits in the public subnet behind only the closed security group", () => {
-    expect(instance.subnetId).toBe("subnet-mock");
-    expect(instance.vpcSecurityGroupIds).toEqual(["sg-mock"]);
+    expect(instance.subnetId).toBe("aws:ec2/subnet:Subnet::opencode-host");
+    expect(instance.vpcSecurityGroupIds).toEqual([
+      "aws:ec2/securityGroup:SecurityGroup::opencode-host",
+    ]);
     // False here would override the subnet's public address.
     expect(instance).not.toHaveProperty("associatePublicIpAddress");
   });
@@ -66,7 +68,9 @@ describe("instance", () => {
   });
 
   it("exports its ID and public address", async () => {
-    expect(await outputValue(stack.program.instanceId)).toBe("i-mock");
+    expect(await outputValue(stack.program.instanceId)).toBe(
+      "aws:ec2/instance:Instance::opencode-host",
+    );
     expect(await outputValue(stack.program.publicIp)).toBe("192.0.2.1");
   });
 });
@@ -80,11 +84,6 @@ describe("key pair", () => {
 });
 
 describe("instanceType setting", () => {
-  // index.ts registers resources only when it first loads; see runMockedStack.
-  beforeEach(() => {
-    vi.resetModules();
-  });
-
   it.each(["t3.small", "t3.medium"])("resizes the host to %s", async (instanceType) => {
     const resized = await runDev({ instanceType });
     expect(resized.resource("aws:ec2/instance:Instance", "opencode-host")).toMatchObject({

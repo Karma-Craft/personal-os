@@ -49,7 +49,7 @@ describe("instance role", () => {
   it("has that one inline policy and no other", () => {
     const policies = stack
       .resourcesOfType("aws:iam/rolePolicy:RolePolicy")
-      .filter(({ inputs }) => inputs.role === "instance-role-mock");
+      .filter(({ inputs }) => inputs.role === "aws:iam/role:Role::opencode-host");
     expect(policies.map(({ name }) => name)).toEqual(["opencode-host"]);
 
     const role = stack.resource("aws:iam/role:Role", "opencode-host");
@@ -65,6 +65,6 @@ describe("instance role", () => {
 
   it("reaches the instance through its own profile", () => {
     const profile = stack.resource("aws:iam/instanceProfile:InstanceProfile", "opencode-host");
-    expect(profile.role).toBe("instance-role-mock");
+    expect(profile.role).toBe("aws:iam/role:Role::opencode-host");
   });
 });

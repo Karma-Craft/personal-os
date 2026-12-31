@@ -2,6 +2,7 @@
 // Every value here is invented. Shared by each concern's test file.
 import type * as Index from "../index";
 import * as Path from "node:path";
+import { vi } from "vitest";
 import { type MockedStack, runMockedStack } from "./pulumi-mocks";
 
 export const accountId = "123456789012";
@@ -20,6 +21,8 @@ export type DevStack = MockedStack<typeof Index>;
 
 /** Runs `dev`, with any `overrides` to its committed config. */
 export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
+  // index.ts registers its resources only when it first loads.
+  vi.resetModules();
   return runMockedStack(
     {
       projectDir: Path.join(__dirname, ".."),
@@ -27,23 +30,14 @@ export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
       // Structured in Pulumi.yaml, which the helper can't read; project.test.ts
       // checks the real value.
       config: { "aws:allowedAccountIds": JSON.stringify([accountId]), ...overrides },
-      // One ID per type, because most resources share the name `opencode-host`.
       state: {
-        "aws:ec2/vpc:Vpc": () => ({ id: "vpc-mock" }),
-        "aws:ec2/subnet:Subnet": () => ({ id: "subnet-mock" }),
-        "aws:ec2/internetGateway:InternetGateway": () => ({ id: "igw-mock" }),
-        "aws:ec2/routeTable:RouteTable": () => ({ id: "rtb-mock" }),
-        "aws:ec2/securityGroup:SecurityGroup": () => ({ id: "sg-mock" }),
-        "aws:iam/role:Role": ({ name }) => ({
-          id: name === "opencode-host" ? "instance-role-mock" : "snapshot-role-mock",
-          state: { arn: `arn of ${name}` },
-        }),
+        "aws:iam/role:Role": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
         "aws:iam/instanceProfile:InstanceProfile": () => ({
           state: { name: "instance-profile-mock" },
         }),
         "aws:ec2/keyPair:KeyPair": () => ({ state: { keyName: "key-mock" } }),
         // 192.0.2.0/24 is reserved for documentation.
-        "aws:ec2/instance:Instance": () => ({ id: "i-mock", state: { publicIp: "192.0.2.1" } }),
+        "aws:ec2/instance:Instance": () => ({ state: { publicIp: "192.0.2.1" } }),
       },
       calls: {
         "aws:index/getCallerIdentity:getCallerIdentity": () => ({ accountId }),
