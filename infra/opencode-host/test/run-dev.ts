@@ -1,0 +1,54 @@
+// Runs the whole program with the committed `dev` config against Pulumi mocks.
+// Every value here is invented. Shared by each concern's test file.
+import type * as Index from "../index";
+import * as Path from "node:path";
+import { vi } from "vitest";
+import { type MockedStack, runMockedStack } from "./pulumi-mocks";
+
+export const accountId = "123456789012";
+
+// The Owner's settings item, by vault and title: any other lookup finds nothing.
+const settingsItem: Record<string, object[]> = {
+  "uuid of Cloud Services/opencode-host settings": [
+    {
+      label: "settings",
+      fields: [{ label: "ssh public key", value: "invented public key" }],
+    },
+  ],
+};
+
+export type DevStack = MockedStack<typeof Index>;
+
+/** Runs `dev`, with any `overrides` to its committed config. */
+export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
+  // index.ts registers its resources only when it first loads.
+  vi.resetModules();
+  return runMockedStack(
+    {
+      projectDir: Path.join(__dirname, ".."),
+      stack: "dev",
+      // Structured in Pulumi.yaml, which the helper can't read; project.test.ts
+      // checks the real value.
+      config: { "aws:allowedAccountIds": JSON.stringify([accountId]), ...overrides },
+      state: {
+        "aws:iam/role:Role": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
+        "aws:iam/instanceProfile:InstanceProfile": () => ({
+          state: { name: "instance-profile-mock" },
+        }),
+        "aws:ec2/keyPair:KeyPair": () => ({ state: { keyName: "key-mock" } }),
+        // 192.0.2.0/24 is reserved for documentation.
+        "aws:ec2/instance:Instance": () => ({ state: { publicIp: "192.0.2.1" } }),
+      },
+      calls: {
+        "aws:index/getCallerIdentity:getCallerIdentity": () => ({ accountId }),
+        "aws:index/getRegion:getRegion": (_, config) => ({ region: config["aws:region"] }),
+        "onepassword:index/getVault:getVault": ({ name }) => ({ name, uuid: `uuid of ${name}` }),
+        "onepassword:index/getItem:getItem": ({ vault, title }) => ({
+          sections: settingsItem[`${vault}/${title}`],
+        }),
+      },
+    },
+    // index.ts registers resources on import, so import it after the mocks.
+    () => import("../index"),
+  );
+}

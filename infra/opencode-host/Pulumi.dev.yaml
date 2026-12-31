@@ -1,0 +1,4 @@
+# `scripts/pulumi stack init dev` adds the encryption salt here; commit it then.
+config:
+  # t3.micro, t3.small or t3.medium. See "Resize the host" in the README.
+  opencode-host:instanceType: t3.micro
