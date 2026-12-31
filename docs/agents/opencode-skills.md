@@ -24,6 +24,22 @@ skill calls, and the revised child-ticket template. Keep the single-ticket
 workflow rather than importing `implement-spec`, setup, routers, hooks, or
 installer metadata.
 
+Selected changes through [`558baad362af1352fb24c7998d758ba15ed8d581`][adopted]
+were then adopted on top of that revision:
+
+- `tdd`: the mock-drift anti-pattern.
+- `implement`: fetch a ticket's spec along with the ticket, and load `tdd`
+  before any behaviour change.
+- `code-review`: no word cap on the reviewers' reports.
+- `grilling`: drop the rule to keep asking while a lookup runs; the session
+  ends only when every fact is looked up.
+- `domain-modeling`: qualify a generic noun that would mean two things.
+
+Two other changes in that range were reviewed and not adopted: `code-review`
+of uncommitted work, which conflicts with the fixed-revision
+[review contract](bounded-review.md), and deleting a superseded ADR, because
+the [domain guide](domain.md) marks it superseded instead.
+
 | Local directory | Upstream directory (same name) | Local delta or dependency |
 | --- | --- | --- |
 | `grill-with-docs` | `skills/engineering` | Read the domain guide; loads `grilling` and `domain-modeling`. |
@@ -45,6 +61,7 @@ needs independent reviewer contexts via existing runtime routing.
 
 [catalog]: https://github.com/mattpocock/skills/tree/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777/skills
 [pin]: https://github.com/mattpocock/skills/commit/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777
+[adopted]: https://github.com/mattpocock/skills/commit/558baad362af1352fb24c7998d758ba15ed8d581
 [release]: https://github.com/mattpocock/skills/tree/v1.3.2
 [history]: https://github.com/mattpocock/skills/blob/255351f0a1d3a3a1b6fcf87200c1110f5e8c5777/CHANGELOG.md
 
