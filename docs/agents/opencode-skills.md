@@ -7,8 +7,8 @@ single scoped task; it does not run automatically end to end.
 | Stage | Local skill | Handoff |
 | --- | --- | --- |
 | Clarify | `grill-with-docs` | Owner confirms the design; record resolved terms and ADRs as needed. |
-| Specify | `to-spec` | Owner approves the draft before publication. |
-| Scope | `to-tickets` | Owner approves slices and dependencies before publication. |
+| Specify | `to-spec`, `linear-issue` | Owner approves the draft before publication. |
+| Scope | `to-tickets`, `linear-issue` | Owner approves slices and dependencies before publication. |
 | Implement and check | `implement`, `tdd`, `diagnosing-bugs`, `codebase-design` | Isolated branch, exact commit, and applicable Check results. |
 | Review | `code-review`, `pr` | Independent Standards and Spec results for the exact commit and a PR draft with evidence; the owner decides approval and merge. |
 | Retrospect | `retro` | Evidence-backed suggestions for the next run. |
@@ -51,8 +51,8 @@ style guide the local copy does not load.
 | `grill-with-docs` | `skills/engineering` | Read the domain guide; loads `grilling` and `domain-modeling`. |
 | `grilling` | `skills/productivity` | Unchanged from upstream; fact lookups use the runtime's sub-agents. |
 | `domain-modeling` | `skills/engineering` | Single context; includes `GLOSSARY-FORMAT.md` and `ADR-FORMAT.md`. |
-| `to-spec` | `skills/engineering` | Issue tracker, domain, and label guides; approval before publication. |
-| `to-tickets` | `skills/engineering` | Linear workflow; repo guide owns project selection, parent, blockers, and labels. |
+| `to-spec` | `skills/engineering` | Issue tracker, domain, and label guides; approval before publication through `linear-issue`; writes the spec in the issue template. |
+| `to-tickets` | `skills/engineering` | Linear workflow; repo guide owns project selection, parent, blockers, and labels; drafts from the issue template and publishes through `linear-issue`. |
 | `implement` | `skills/engineering` | Loads `tdd`; repo Check and version-control guides; independent `code-review` handoff. |
 | `tdd` | `skills/engineering` | Includes `tests.md` and `mocking.md`; uses local Check boundary and loads `codebase-design` for unsettled interfaces. |
 | `codebase-design` | `skills/engineering` | Includes `DEEPENING.md` and `DESIGN-IT-TWICE.md`; respects local project ownership and moon orchestration. |
@@ -60,6 +60,10 @@ style guide the local copy does not load.
 | `code-review` | `skills/engineering` | Linear spec lookup, independent reviewers, read-only by default. |
 | `pr` | `skills/engineering` | Adapts upstream guidance to the existing PR template; includes `CREDITS.md`. |
 | `retro` | `skills/engineering` | Evidence and owner approval; no `writing-for-agents` runtime dependency. |
+
+`linear-issue` is local, with no upstream to compare against. It holds the
+issue template (`ISSUE-TEMPLATE.md`) and creates or rewrites every Linear
+issue, with metadata verified against live Linear data.
 
 Discovery needs OpenCode only; publishing approved work needs the normal
 Linear access. Implementation uses the target project's own tools; review
@@ -125,7 +129,7 @@ anything.
     OPENCODE_SERVER_PASSWORD="$password" \
     opencode serve --hostname 127.0.0.1 --port 0 > "$tmp/server.log" 2>&1 &
   pid=$!
-  expected='["code-review","codebase-design","diagnosing-bugs","domain-modeling","grill-with-docs","grilling","implement","pr","retro","tdd","to-spec","to-tickets"]'
+  expected='["code-review","codebase-design","diagnosing-bugs","domain-modeling","grill-with-docs","grilling","implement","linear-issue","pr","retro","tdd","to-spec","to-tickets"]'
   discovered() {
     jq -er --arg root "$(pwd -P)/.opencode/skills/" --argjson expected "$expected" '
       [.data[] | select(.path | startswith($root))] |

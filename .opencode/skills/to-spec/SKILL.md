@@ -18,61 +18,58 @@ Read the [issue tracker guide](../../../docs/agents/issue-tracker.md),
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below. Show the draft and publish it to
-   the appropriate Linear project in the MIT team only with the owner's approval,
-   following the tracker guide's project selection and duplicate checks. Apply the
-   `ready-for-agent` label once the owner confirms the spec is ready.
+3. Write the spec as an issue: draft the title and body from the
+   [issue template](../linear-issue/ISSUE-TEMPLATE.md), filling each section
+   as [Spec sections](#spec-sections) describes. Show the draft and publish
+   it only with the Owner's approval, by calling the Skill tool with
+   "linear-issue" for the duplicate search, verified metadata, default
+   assignee, and labels. Apply `ready-for-agent` per
+   [Spec readiness](#spec-readiness).
 
-<spec-template>
+## Spec sections
 
-## Problem Statement
+The template's sections and rules apply. A spec puts this in each section:
 
-The problem that the user is facing, from the user's perspective.
+- **Outcome:** the problem the user faces now, then the solution, both from
+  the user's perspective. It may run past the template's two sentences.
+- **Acceptance criteria:** the distinct user stories covering the agreed
+  scope, one per checkbox:
 
-## Solution
+  `- [ ] As an <actor>, I want a <feature>, so that <benefit>`
 
-The solution to the problem, from the user's perspective.
+  <user-story-example>
+  - [ ] As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
+  </user-story-example>
 
-## User Stories
+- **Verify:** the testing decisions:
+  - What makes a good test here: it tests external behaviour, not
+    implementation details.
+  - Which modules are tested, and at which seams.
+  - Prior art for the tests: similar tests already in the codebase.
+  - The Check that will prove the work.
+- **Boundaries:** what is out of scope for this spec, what must not change,
+  and any Operations.
+- **Context:** the implementation decisions, then any further notes about the
+  feature. Decisions can include:
+  - The modules that will be built or modified
+  - The interfaces of those modules that will be modified
+  - Technical clarifications from the developer
+  - Architectural decisions
+  - Schema changes
+  - API contracts
+  - Specific interactions
 
-A numbered list of distinct user stories covering the agreed scope:
+  Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
 
-1. As an <actor>, I want a <feature>, so that <benefit>
+  Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
 
-<user-story-example>
-1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
-</user-story-example>
+- **Open questions:** as in the template.
 
-## Implementation Decisions
+## Spec readiness
 
-A list of implementation decisions that were made. This can include:
-
-- The modules that will be built/modified
-- The interfaces of those modules that will be modified
-- Technical clarifications from the developer
-- Architectural decisions
-- Schema changes
-- API contracts
-- Specific interactions
-
-Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
-
-Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
-
-## Testing Decisions
-
-A list of testing decisions that were made. Include:
-
-- A description of what makes a good test (only test external behavior, not implementation details)
-- Which modules will be tested
-- Prior art for the tests (i.e. similar types of tests in the codebase)
-
-## Out of Scope
-
-A description of the things that are out of scope for this spec.
-
-## Further Notes
-
-Any further notes about the feature.
-
-</spec-template>
+A spec may span several pull requests, which `to-tickets` slices. So for a
+spec, the Owner's confirmation that the spec is ready replaces the two size
+rules in the `linear-issue` [Readiness](../linear-issue/SKILL.md#readiness)
+list: the Outcome's length and fitting one pull request. The rest of that
+list still applies. Apply `ready-for-agent` once both hold: the Owner has
+confirmed the spec is ready, and the remaining rules pass.
