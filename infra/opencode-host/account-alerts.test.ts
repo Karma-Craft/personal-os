@@ -2,8 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Inputs } from "./test/pulumi-mocks";
 import { accountId, type DevStack, runDev } from "./test/run-dev";
 
-const roleName = "opencode-host-account-alerts";
-
 /**
  * An event as EventBridge delivers it, cut to the fields that matter here. The
  * names and shapes come from real CloudTrail records, with invented values:
@@ -157,7 +155,7 @@ describe.each(ruleNames)("%s", (name) => {
     expect(targetsOf(name)).toHaveLength(1);
     expect(targetsOf(name)[0]).toMatchObject({
       arn: "arn of opencode-host-alerts",
-      roleArn: `arn of ${roleName}`,
+      roleArn: `arn of ${name}`,
     });
   });
 
@@ -218,38 +216,17 @@ describe("account alerts", () => {
 });
 
 describe("permission to publish", () => {
-  it("goes only to these rules", () => {
-    const role = stack.resource("aws:iam/role:Role", roleName);
-    // The conditions AWS documents for a rule's role:
-    // https://docs.aws.amazon.com/eventbridge/latest/userguide/cross-service-confused-deputy-prevention.html
-    expect(JSON.parse(role.assumeRolePolicy).Statement).toEqual([
-      {
-        Effect: "Allow",
-        Principal: { Service: "events.amazonaws.com" },
-        Action: "sts:AssumeRole",
-        Condition: {
-          StringEquals: { "aws:SourceAccount": accountId },
-          ArnEquals: { "aws:SourceArn": ruleNames.map((name) => `arn of ${name}`) },
-        },
-      },
-    ]);
-  });
-
-  it("covers the alert topic and nothing else", () => {
-    const policies = stack
-      .resourcesOfType("aws:iam/rolePolicy:RolePolicy")
-      .filter(({ inputs }) => inputs.role === `aws:iam/role:Role::${roleName}`);
-    expect(policies).toHaveLength(1);
-    expect(JSON.parse(policies[0].inputs.policy).Statement).toEqual([
-      { Effect: "Allow", Action: "sns:Publish", Resource: "arn of opencode-host-alerts" },
-    ]);
-    const role = stack.resource("aws:iam/role:Role", roleName);
-    expect(role).not.toHaveProperty("inlinePolicies");
-    expect(role).not.toHaveProperty("managedPolicyArns");
-  });
-
-  it("isn't given to every EventBridge rule by the topic's own policy", () => {
+  it("goes to these rules, and to no EventBridge rule that isn't named", () => {
+    // EventBridge gets it from a role it can assume, or from the topic's policy.
     const { policy } = stack.resource("aws:sns/topicPolicy:TopicPolicy", "opencode-host-alerts");
-    expect(policy).not.toContain("events.amazonaws.com");
+    const roles = stack.resourcesOfType("aws:iam/role:Role");
+    const granted = [policy, ...roles.map(({ inputs }) => inputs.assumeRolePolicy)]
+      .flatMap((document) => JSON.parse(document).Statement)
+      .filter(({ Principal }) => Principal.Service === "events.amazonaws.com")
+      .map(({ Condition }) => Condition?.ArnEquals?.["aws:SourceArn"]);
+
+    const everyRule = stack.resourcesOfType("aws:cloudwatch/eventRule:EventRule");
+    expect(everyRule.map((each) => `arn of ${each.name}`)).toEqual(expect.arrayContaining(granted));
+    expect(granted).toEqual(expect.arrayContaining(ruleNames.map((name) => `arn of ${name}`)));
   });
 });

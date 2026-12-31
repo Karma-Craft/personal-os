@@ -60,10 +60,37 @@ Alarms, budgets and the like each get their own module:
 
 ### Send an alert
 
-`alerts.ts` owns the topic. A CloudWatch alarm needs only
-`alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email. An
-EventBridge rule needs a role limited to that rule, as in `account-alerts.ts`.
-Any other AWS service also needs permission, added in your module:
+`alerts.ts` owns the topic. How to send to it depends on what notices the
+problem:
+
+| What notices it                                 | Use                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email        |
+| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email |
+| Another service that publishes, such as Budgets | `allowAlertPublisher`, then send to `alertTopic.arn`                           |
+
+For an event, give the pattern, the values to take from the event and the text.
+`account-alerts.ts` is a full example:
+
+```ts
+import { emailOnEvent } from "./email-on-event";
+
+emailOnEvent({
+  name: "opencode-host-disk-attached",
+  pattern: {
+    source: ["aws.ec2"],
+    "detail-type": ["EBS Volume Notification"],
+    detail: { event: ["attachVolume"] },
+  },
+  paths: { result: "$.detail.result" },
+  lines: [
+    "What: a disk was attached. Result: <result>",
+    "First: check the disk in the EC2 console.",
+  ],
+});
+```
+
+For another service, add its permission in your module:
 
 ```ts
 import * as AWS from "@pulumi/aws";
@@ -77,8 +104,6 @@ allowAlertPublisher({
   condition: { StringEquals: { "aws:SourceAccount": accountId } },
 });
 ```
-
-Send to `alertTopic.arn`, which `alerts.ts` also exports.
 
 A topic has one access policy. `index.ts` writes it after importing every
 module, so your module never edits it. Give a `condition` wherever the service

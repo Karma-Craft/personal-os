@@ -1,9 +1,7 @@
 // One email for each emergency session and each sensitive change to the AWS
 // account. EventBridge finds them among the calls CloudTrail reports, which it
 // does only while the trail in audit-trail.ts is logging.
-import * as AWS from "@pulumi/aws";
-import * as Pulumi from "@pulumi/pulumi";
-import { alertTopic } from "./alerts";
+import { emailOnEvent } from "./email-on-event";
 
 interface AccountAlert {
   /** The AWS service that gets the call, as in `<service>.amazonaws.com`. */
@@ -55,9 +53,8 @@ const accountAlerts: Record<string, AccountAlert> = {
   },
 };
 
-// Only fields whose characters AWS limits. It doesn't escape values, so a quote
-// in free text, such as a session's reason, would break the email and stop it.
-const inputPaths = {
+// Only fields whose characters AWS limits: no free text, such as a session's reason.
+const paths = {
   call: "$.detail.eventName",
   time: "$.detail.eventTime",
   "identity-type": "$.detail.userIdentity.type",
@@ -69,70 +66,24 @@ const inputPaths = {
   "event-id": "$.detail.eventID",
 };
 
-/** The email's text. A field the event doesn't have is left empty. */
-const emailTemplate = ({ effect, first }: AccountAlert) =>
-  [
-    `What: <call> was called. It ${effect}`,
-    "When: <time>",
-    "By: <identity-type> <identity> <aws-service>, from <address>",
-    "Error, empty if the call worked: <error>",
-    `First: ${first}`,
-    "More: look up event ID <event-id> in the CloudTrail event history.",
-  ]
-    // EventBridge wants each line of a text in its own quotes.
-    .map((line) => JSON.stringify(line))
-    .join("\n");
-
-const rules = Object.entries(accountAlerts).map(([key, alert]) => {
-  const name = `opencode-host-${key}`;
-  const rule = new AWS.cloudwatch.EventRule(name, {
-    eventPattern: JSON.stringify({
-      source: [`aws.${alert.service}`],
+for (const [key, { service, calls, effect, first }] of Object.entries(accountAlerts)) {
+  emailOnEvent({
+    name: `opencode-host-${key}`,
+    pattern: {
+      source: [`aws.${service}`],
       "detail-type": ["AWS API Call via CloudTrail"],
-      detail: { eventSource: [`${alert.service}.amazonaws.com`], eventName: alert.calls },
-    }),
+      detail: { eventSource: [`${service}.amazonaws.com`], eventName: calls },
+    },
+    paths,
+    lines: [
+      `What: <call> was called. It ${effect}`,
+      "When: <time>",
+      "By: <identity-type> <identity> <aws-service>, from <address>",
+      "Error, empty if the call worked: <error>",
+      `First: ${first}`,
+      "More: look up event ID <event-id> in the CloudTrail event history.",
+    ],
     // Plain `ENABLED` leaves out CloudTrail's management events.
     state: "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
   });
-  return { name, alert, rule };
-});
-
-// A role instead of `allowAlertPublisher`: AWS documents how to limit a role to
-// certain rules, but not a topic policy.
-const role = new AWS.iam.Role("opencode-host-account-alerts", {
-  assumeRolePolicy: Pulumi.jsonStringify({
-    Version: "2012-10-17",
-    Statement: [
-      {
-        Effect: "Allow",
-        Principal: { Service: "events.amazonaws.com" },
-        Action: "sts:AssumeRole",
-        Condition: {
-          StringEquals: { "aws:SourceAccount": AWS.getCallerIdentityOutput().accountId },
-          ArnEquals: { "aws:SourceArn": rules.map(({ rule }) => rule.arn) },
-        },
-      },
-    ],
-  }),
-});
-
-const rolePolicy = new AWS.iam.RolePolicy("opencode-host-account-alerts", {
-  role: role.id,
-  policy: Pulumi.jsonStringify({
-    Version: "2012-10-17",
-    Statement: [{ Effect: "Allow", Action: "sns:Publish", Resource: alertTopic.arn }],
-  }),
-});
-
-for (const { name, alert, rule } of rules) {
-  new AWS.cloudwatch.EventTarget(
-    name,
-    {
-      rule: rule.name,
-      arn: alertTopic.arn,
-      roleArn: role.arn,
-      inputTransformer: { inputPaths, inputTemplate: emailTemplate(alert) },
-    },
-    { dependsOn: [rolePolicy] },
-  );
 }
