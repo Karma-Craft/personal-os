@@ -2,6 +2,7 @@
 // when imported; stack.test.ts lists them all.
 import "./alert-test";
 import { createAlertTopicPolicy } from "./alerts";
+import "./dns-firewall";
 import "./host-alarms";
 import "./instance-role";
 import "./network";

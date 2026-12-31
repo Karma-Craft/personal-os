@@ -16,6 +16,14 @@ const resources: Record<string, string[]> = {
     "aws:sns/topicPolicy:TopicPolicy::opencode-host-alerts",
     "aws:sns/topicSubscription:TopicSubscription::opencode-host-alerts",
   ],
+  "dns-firewall": [
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-dns-blocked",
+    "aws:route53/resolverFirewallDomainList:ResolverFirewallDomainList::opencode-host-tunnels",
+    "aws:route53/resolverFirewallRule:ResolverFirewallRule::opencode-host-threats",
+    "aws:route53/resolverFirewallRule:ResolverFirewallRule::opencode-host-tunnels",
+    "aws:route53/resolverFirewallRuleGroup:ResolverFirewallRuleGroup::opencode-host",
+    "aws:route53/resolverFirewallRuleGroupAssociation:ResolverFirewallRuleGroupAssociation::opencode-host",
+  ],
   host: ["aws:ec2/instance:Instance::opencode-host", "aws:ec2/keyPair:KeyPair::opencode-host"],
   "host-alarms": [
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-automation-problems",

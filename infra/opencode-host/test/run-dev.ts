@@ -41,7 +41,11 @@ export function runDevModule<T>(
       stack: "dev",
       // Structured in Pulumi.yaml, which the helper can't read; project.test.ts
       // checks the real value.
-      config: { "aws:allowedAccountIds": JSON.stringify([accountId]), ...overrides },
+      config: {
+        "aws:allowedAccountIds": JSON.stringify([accountId]),
+        threatListId: "rslvr-fdl-invented",
+        ...overrides,
+      },
       state: {
         "aws:iam/role:Role": ({ name }) => ({ state: { arn: `arn of ${name}` } }),
         "aws:iam/instanceProfile:InstanceProfile": () => ({
