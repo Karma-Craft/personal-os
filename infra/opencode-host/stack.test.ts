@@ -5,6 +5,12 @@ import { type DevStack, runDev } from "./test/run-dev";
 
 // Every resource, as `type::name`, by the module that registers it.
 const resources: Record<string, string[]> = {
+  "alert-test": [
+    "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-alert-test",
+    "aws:iam/role:Role::opencode-host-alert-test",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host-alert-test",
+    "aws:scheduler/schedule:Schedule::opencode-host-alert-test",
+  ],
   alerts: [
     "aws:sns/topic:Topic::opencode-host-alerts",
     "aws:sns/topicPolicy:TopicPolicy::opencode-host-alerts",
