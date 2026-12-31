@@ -1,0 +1,30 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# scripts/change-report.sh. Its Checks come from .moon/tasks/bun-project.yml.
+project:
+  name: change-report
+
+tags: ['bun']
+
+tasks:
+  lint:
+    deps:
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck test-mutant.sh'
+    inputs:
+      - 'test-mutant.sh'
+  # Unlike other tests, cached: they start many processes, and only these files
+  # and the pinned tools can change their result.
+  test:
+    inputs:
+      - '**/*'
+      - '/scripts/change-report.sh'
+      - '/scripts/hook.sh'
+      - '/scripts/reports.nix'
+      - '/scripts/reports/*'
+      # The languages' tests use these projects' own tasks.
+      - '/apps/vault-access/moon.yml'
+      - '/apps/vault-access/Cargo.*'
+    options:
+      cache: true

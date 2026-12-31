@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: "2026-12-18"
+date: "2026-12-18, 2026-12-31"
 ---
 
 # Gate changes with local Git hooks, not CI
@@ -8,6 +8,8 @@ date: "2026-12-18"
 Moon's pre-commit and pre-push hooks run the `format`, `lint` and `test` Checks, and the repository has no CI workflow. The owner is the only engineer, so there is no one else's unchecked push to catch, and CI's Nix and Cachix bootstrap, macOS leg and pinned-action upkeep cost more than they returned. The first interactive `devenv shell` installs the hooks (`scripts/install-hooks.sh`), and `vcs.sync: true` makes every Moon task install or refresh them. A fresh clone has none until one of those runs.
 
 Pre-push refuses to run while the working tree has uncommitted or untracked changes: the Checks read the working tree, but Git pushes commits, so stray edits could make a broken commit pass. Format and lint results come from Moon's cache when their inputs are unchanged; every `test` task sets `cache: false`, so tests rerun on every push.
+
+Update 2026-12-31: after the Checks, pre-push also runs the [change report](../advisory-checks.md) on the functions the branch changed. Its findings never block, because some are false alarms and a gate would teach people to skip the hook. A report that could not run does block, so a missing report is never taken for a clean one. `change-report:test` is the one `test` task that Moon caches: it starts many processes, and only its declared inputs can change its result. The report's tools don't run on Intel Macs, so its tests fail there and a push would need `--no-verify`. Revisit if someone works on one.
 
 ## Considered options
 

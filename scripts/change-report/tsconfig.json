@@ -1,0 +1,5 @@
+{
+  "extends": "../../libs/oxlint-config/tsconfig.json",
+  "compilerOptions": { "lib": ["es2024"] },
+  "include": ["**/*.ts"]
+}

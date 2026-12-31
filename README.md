@@ -41,8 +41,10 @@ oxlint, oxfmt, TypeScript, Vitest); `bun.lock` locks them all. Moon installs
 the workspace before JS tasks run.
 
 See [Git hooks](docs/README.md#local-verification-hooks) for local
-Checks before commits and pushes. The first interactive `devenv shell` or Moon
-task installs them.
+Checks before commits and pushes, and the [change report](docs/advisory-checks.md)
+on what each push changes. The first interactive `devenv shell` or Moon
+task installs the hooks. The first `moon run :test` also downloads the change
+report's pinned tools.
 
 ### CodeGraph
 

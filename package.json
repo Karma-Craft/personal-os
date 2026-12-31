@@ -5,11 +5,13 @@
     "infra/obsidian-backup",
     "infra/obsidian-sync",
     "infra/opencode-host",
-    "libs/oxlint-config"
+    "libs/oxlint-config",
+    "scripts/change-report"
   ],
   "devDependencies": {
     "@colbymchenry/codegraph": "1.6.5",
     "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "typescript": "5.9.3",

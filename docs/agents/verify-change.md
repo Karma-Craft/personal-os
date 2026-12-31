@@ -96,6 +96,12 @@ or destructively affect user data. Preserve user files and worktrees; remove
 only the temporary ones created by this run when safe. Record each command,
 checked SHA, exit status, relevant output, and any external setup.
 
+Run the [change report](../advisory-checks.md) on the reviewed head too, as the
+[review contract](bounded-review.md#change-report) says. In a new worktree, run
+`bun install --frozen-lockfile` first. When the reviewed change edits
+`scripts/change-report.sh` or `scripts/change-report/`, say so in the report: it
+then reviews itself.
+
 ## Limits
 
 This local workflow is advisory, not a replacement for the Git hooks or human

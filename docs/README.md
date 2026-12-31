@@ -52,11 +52,10 @@ performs such live actions, requires explicit invocation, and must never be a
 dependency of a Check. Review the whole dependency chain, not just a task's name.
 
 Cache only tasks whose relevant inputs explain the result and whose outputs are
-safe to restore. Never cache live status. This scaffold adds no cache
-configuration; assess inputs and outputs before enabling caching for a future
-task.
+safe to restore. Never cache live status. Assess inputs and outputs before
+enabling caching for another task.
 
-See [local advisory reports](advisory-checks.md) for optional fixture Checks.
+See the [change report](advisory-checks.md) for what the tools say about changed code.
 
 ## Local verification hooks
 
@@ -89,7 +88,11 @@ scripts can't state:
   pushes commits, so stray edits could make a broken commit pass.
 - **Caching on push:** `format` and `lint` reuse Moon's cache when their
   inputs are unchanged. Every `test` task sets `cache: false`, so tests rerun
-  on every push.
+  on every push. The one exception is `change-report:test`: its many processes
+  would slow every push, and only its declared inputs can change its result.
+- **Change report on push:** after the Checks pass, pre-push runs the
+  [change report](advisory-checks.md). Findings never stop a push; a report that
+  could not run does. `CHANGE_REPORT_SECONDS=0` skips only the report.
 - **Multi-ref pushes:** pre-push tests `HEAD`'s checkout, not each pushed ref.
 - **Worktrees and older branches:** `core.hooksPath` is one absolute path in
   the shared Git config, so every worktree runs this checkout's hooks. A branch

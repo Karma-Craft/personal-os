@@ -13,6 +13,7 @@ Linear: <!-- MIT-… and issue link -->
 - **Before:** <!-- Concrete observed behavior or failing output. -->
 - **After:** <!-- Concrete observed behavior or passing output. -->
 - **Checks:** <!-- Exact commands and results; use disposable data. -->
+- **Change report:** <!-- From `scripts/change-report.sh`: its `Change report` line, then each finding with one answer: fixed, test added, or accepted with a reason. Say what a missing, INCOMPLETE or FAILED report leaves unchecked. -->
 - **Documentation impact:** <!-- For each: domain terms / GLOSSARY.md, durable decisions / ADRs, workflows or Checks / docs: changed paths or a reasoned no-change; include unresolved decisions and review findings. -->
 - **Not run / gaps:** <!-- Explicit omissions, platforms, and remaining uncertainty; “None” if none. -->
 

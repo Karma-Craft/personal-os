@@ -50,6 +50,10 @@ AWS, Tailscale or 1Password access. To run one file, name it:
 moon run opencode-host:test -- snapshots
 ```
 
+The [change report](../../docs/advisory-checks.md) says little about this project:
+it reads functions, and most of this code is top-level declarations. Rely on the
+mock tests.
+
 ## Add a concern
 
 Alarms, budgets and the like each get their own module:

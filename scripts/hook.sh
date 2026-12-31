@@ -50,7 +50,9 @@ case "$hook" in
     # shellcheck disable=SC2046 # one variable name per word is intended
     unset $(git rev-parse --local-env-vars)
     require_clean_tree
-    in_devenv moon run :format :lint :test
+    # The report shows findings without failing. It fails, and stops the push,
+    # only when it could not run. See docs/advisory-checks.md.
+    in_devenv bash -c 'moon run :format :lint :test && exec bash scripts/change-report.sh'
     ;;
   *)
     echo "hooks: unknown hook '$hook'" >&2
