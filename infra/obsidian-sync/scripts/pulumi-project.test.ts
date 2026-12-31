@@ -89,7 +89,10 @@ if [[ "$1" == run ]]; then
   exec "$@"
 fi`,
     ),
-    [Path.join(bin, "pulumi")]: recorder("pulumi"),
+    [Path.join(bin, "pulumi")]: recorder(
+      "pulumi",
+      `printf 'logging\\t%s\\t%s\\n' "\${TF_LOG-unset}" "\${PULUMI_DEBUG_GRPC-unset}" >>"$STUB_LOG"`,
+    ),
     [Path.join(bin, "bun")]: recorder("bun"),
   };
   for (const [file, body] of Object.entries(stubs)) {
@@ -258,6 +261,13 @@ describe.each(projects)("$project", ({ project, account, passphraseRef, manifest
         [account, passphraseRef],
       ]);
       expect(result.calls("bun")).toEqual([["install", "--cwd", root, "--frozen-lockfile"]]);
+    });
+
+    // Either would write secrets in plain text to the terminal or a file.
+    it("turns off the logging that shows secrets", () => {
+      const result = run(["up"], { TF_LOG: "INFO", PULUMI_DEBUG_GRPC: "invented.json" });
+      expect(result.status).toBe(0);
+      expect(result.calls("logging")).toEqual([["unset", "unset"]]);
     });
 
     // Moon's Bun toolchain has already installed the workspace.

@@ -1,15 +1,16 @@
 # opencode-host
 
-Pulumi program (TypeScript) for the AWS side of the **Remote host**: its
-network, DNS blocking, instance, role, daily snapshots and email alerts.
-nix-config owns everything inside the operating system. See the
+Pulumi program (TypeScript) for what surrounds the **Remote host**: its AWS
+network, DNS blocking, instance, role, daily snapshots, audit trail and email
+alerts, its Tailscale sign-in and its first secrets in 1Password. nix-config
+owns everything inside the operating system. See the
 [design](../../docs/designs/opencode-remote-host.md) and ADRs
 [0007](../../docs/adr/0007-run-opencode-on-an-always-on-ec2-instance.md),
 [0008](../../docs/adr/0008-no-inbound-access-to-the-remote-host.md) and
 [0011](../../docs/adr/0011-manage-infrastructure-with-pulumi-in-typescript.md).
 
 **Status: nothing is deployed.** The stack doesn't exist yet, and no command
-here has run against AWS, including the recovery steps.
+here has run against AWS, Tailscale or 1Password, including the recovery steps.
 
 ```mermaid
 flowchart LR
@@ -23,10 +24,13 @@ flowchart LR
   Host -.->|"metrics"| Alarms["CloudWatch alarms"]
   DNS -.->|"blocked lookups"| Alarms
   Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
+  Trail["CloudTrail trail"] -->|"kept 90 days"| Logs[("Log bucket")]
+  Trail -.->|"account events"| Rules["EventBridge rules"] --> Topic
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
-each says what it manages. `settings.ts` reads private values from 1Password.
+each says what it manages. `settings.ts` reads private values from 1Password,
+and `tailscale.ts` signs in to Tailscale.
 
 ## Check
 
@@ -37,7 +41,7 @@ moon run opencode-host:format opencode-host:lint opencode-host:test
 ```
 
 The tests run the program against Pulumi mocks, with invented values and no
-AWS or 1Password access. To run one file, name it:
+AWS, Tailscale or 1Password access. To run one file, name it:
 
 ```sh
 moon run opencode-host:test -- snapshots
@@ -60,9 +64,37 @@ Alarms, budgets and the like each get their own module:
 
 ### Send an alert
 
-`alerts.ts` owns the topic. A CloudWatch alarm needs only
-`alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email. Any
-other AWS service also needs permission, added in your module:
+`alerts.ts` owns the topic. How to send to it depends on what notices the
+problem:
+
+| What notices it                                 | Use                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email        |
+| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email |
+| Another service that publishes, such as Budgets | `allowAlertPublisher`, then send to `alertTopic.arn`                           |
+
+For an event, give the pattern, the values to take from the event and the text.
+`account-alerts.ts` is a full example:
+
+```ts
+import { emailOnEvent } from "./email-on-event";
+
+emailOnEvent({
+  name: "opencode-host-disk-attached",
+  pattern: {
+    source: ["aws.ec2"],
+    "detail-type": ["EBS Volume Notification"],
+    detail: { event: ["attachVolume"] },
+  },
+  paths: { result: "$.detail.result" },
+  lines: [
+    "What: a disk was attached. Result: <result>",
+    "First: check the disk in the EC2 console.",
+  ],
+});
+```
+
+For another service, add its permission in your module:
 
 ```ts
 import * as AWS from "@pulumi/aws";
@@ -77,13 +109,9 @@ allowAlertPublisher({
 });
 ```
 
-Send to `alertTopic.arn`, which `alerts.ts` also exports.
-
 A topic has one access policy. `index.ts` writes it after importing every
 module, so your module never edits it. Give a `condition` wherever the service
 supports one.
-AWS's older documentation says EventBridge rules don't, so check before adding
-one there.
 
 Alarms on the `CWAgent` and `AWS/EC2` namespaces must use a metric name from
 MIT-262's table, which `host-alarms.test.ts` holds.
@@ -101,7 +129,10 @@ a Tailscale address or an SSH key.
 | `ssh public key` | The instance's key pair: the PC's **public** key. Don't change it after the first `up`; see below |
 | `alert email`    | The one address that receives alerts                                                              |
 
-A new key would replace the key pair and so the instance, which `protect`
+Sign-in items, such as the Tailscale OAuth client, are separate items in the same
+vault, read with `credential("<item title>", "<username or password>")`.
+
+A new SSH key would replace the key pair and so the instance, which `protect`
 refuses. Add further keys through nix-config.
 
 ## Set up
@@ -113,8 +144,14 @@ gates H1 (cost) and H10 (1Password recovery) come first.
    above, and `pulumi-passphrase-opencode-host` with a long random `password`.
    **Losing that passphrase makes the stack's secrets unreadable.** Never put
    either item in the `opencode-host` vault, which the host can read.
-2. Sign in with `aws login` and unlock the 1Password desktop app.
-3. Find the ID of AWS's threat list, which differs per Region. This command
+2. Create the empty 1Password vault `opencode-host`. Pulumi can't create vaults.
+3. In Tailscale, add `tag:opencode-host` to the tailnet policy. Then create an
+   OAuth client with that tag and write access to **Devices > Core** and
+   **Keys > Auth Keys**. Save it in "Cloud Services" as a Login item named
+   `opencode-host Tailscale OAuth client`: the client ID as `username`, the
+   client secret as `password`.
+4. Sign in with `aws login` and unlock the 1Password desktop app.
+5. Find the ID of AWS's threat list, which differs per Region. This command
    only reads. Put the ID it prints in `Pulumi.dev.yaml`, as
    `opencode-host:threatListId`, and commit it:
 
@@ -123,21 +160,21 @@ gates H1 (cost) and H10 (1Password recovery) come first.
      --query "FirewallDomainLists[?Name=='AWSManagedDomainsAggregateThreatList'].Id"
    ```
 
-4. From this directory, inside `devenv shell`, create the stack, then commit
+6. From this directory, inside `devenv shell`, create the stack, then commit
    the encryption salt it adds to `Pulumi.dev.yaml`:
 
    ```sh
    scripts/pulumi stack init dev
    ```
 
-5. Read the preview, then apply it:
+7. Read the preview, then apply it:
 
    ```sh
    moon run opencode-host:preview
    moon run opencode-host:up
    ```
 
-6. Open the email from AWS and confirm the subscription. No alert arrives
+8. Open the email from AWS and confirm the subscription. No alert arrives
    until then.
 
 The [obsidian-sync README](../obsidian-sync/README.md#use) describes
@@ -148,15 +185,31 @@ Pulumi projects share.
 
 Each host alarm emails when its problem starts and when it ends. The email says
 what is wrong and what to do first. A test email arrives every Monday at 15:00
-UTC; if one doesn't, alerts are broken. To send one now, which is an **Operation**:
+UTC; if one doesn't, alerts are broken. To send one now, which is an
+**Operation**:
 
 ```sh
 aws cloudwatch set-alarm-state --region us-east-2 \
   --alarm-name opencode-host-alert-test --state-value ALARM --state-reason test
 ```
 
-Expected after a first deployment. Emails sent before you confirm the
-subscription are lost, so also check the alarm states in the CloudWatch console.
+### Account alerts
+
+One email arrives each time a Session Manager session opens or reconnects, and
+for each snapshot sharing change, security group change and audit trail change.
+These are single events, so there is no "ended" email. Your own `pulumi up` can
+cause the last two.
+
+The weekly test email doesn't cover these alerts. After the first deployment,
+open a Session Manager session and check that its email arrives.
+
+They cover `us-east-2` only. The trail records every Region, and keeps its logs
+in S3 for 90 days.
+
+### After a first deployment
+
+Emails sent before you confirm the subscription are lost, so also check the
+alarm states in the CloudWatch console.
 
 - `opencode-down` fires until the host sends its heartbeat.
 - `cpu-credits-low` fires once, then clears.
@@ -225,6 +278,63 @@ Prices for `us-east-2` on 2026-12-31, from
 [Route 53](https://aws.amazon.com/route53/pricing/) and
 [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/).
 
+## The host's first secrets
+
+`up` generates two secrets and writes them to the `opencode-host` vault. Change
+them only as below: Pulumi can undo an edit made in 1Password.
+
+Turning on `hostJoined`, replacing the key and replacing the password are each an
+**Operation**. Run them from this directory, inside `devenv shell`.
+
+| Secret             | Where the host reads it                          |
+| ------------------ | ------------------------------------------------ |
+| Tailscale auth key | `op://opencode-host/Tailscale auth key/password` |
+| OpenCode password  | `op://opencode-host/OpenCode server/password`    |
+
+### After the host joins
+
+Add `opencode-host:hostJoined: true` to `Pulumi.dev.yaml` and run
+`scripts/pulumi up`. Pulumi then turns off the host's Tailscale key expiry and
+records its tag.
+
+`up` alone doesn't notice if someone turns key expiry back on. The
+[drift check](#change-it) does; to turn it off again, run
+`scripts/pulumi refresh`, then `scripts/pulumi up`.
+
+Pulumi finds the host by its tag. If the host loses the tag, `up` stops: put
+`tag:opencode-host` back in the Tailscale admin console.
+
+Taking the setting out again changes nothing on the device.
+
+### Replace the Tailscale key
+
+The key works once, and expires after 90 days if unused. Pulumi leaves a used
+or expired key alone, so ask for a new one when the host must join again:
+
+1. Replace the key. This also updates the 1Password item:
+
+   ```sh
+   scripts/pulumi up --replace \
+     'urn:pulumi:dev::opencode-host::tailscale:index/tailnetKey:TailnetKey::opencode-host'
+   ```
+
+2. Remove the old device, if there is one, from the Tailscale admin console.
+3. On the host, read the secrets again and repeat the Tailscale login.
+4. If `hostJoined` is on, run `scripts/pulumi up` again to cover the new device.
+
+### Replace the OpenCode password
+
+**This signs out every device.** Each one must then be paired again.
+
+1. Replace the password. This also updates the 1Password item:
+
+   ```sh
+   scripts/pulumi up --replace \
+     'urn:pulumi:dev::opencode-host::random:index/randomPassword:RandomPassword::opencode-server-password'
+   ```
+
+2. On the host, read the secrets again and restart OpenCode.
+
 ## Change it
 
 Before every `up`, check that nothing changed outside Pulumi. This fails if
@@ -237,6 +347,13 @@ scripts/pulumi refresh --preview-only --expect-no-changes
 - **Don't change the AMI ID or the SSH key to update the host.** Either one
   would replace the instance and its disk, so `protect` refuses. Update the
   system from nix-config.
+- **To delete the audit trail and its bucket on purpose,** work in
+  `audit-trail.ts`, in this order, because the trail keeps writing to the bucket
+  and AWS deletes only an empty one:
+  1. Set both `protect` options to `false` and run `up`.
+  2. Remove the trail and run `up`.
+  3. Empty the bucket, which deletes the record for good. Then remove the bucket
+     and its settings, and run `up`.
 - **To delete the instance on purpose,** first set `protect` and
   `disableApiTermination` to `false` in `host.ts` and run `up`.
 
@@ -315,7 +432,8 @@ copies of them. It reboots the instance.
 AWS keeps the last snapshot of a terminated instance until you delete it.
 
 1. Remove the old host from the Tailscale admin console, so that two devices
-   never share its identity.
+   never share its identity. Take `hostJoined` out of `Pulumi.dev.yaml` until
+   the new host has joined, or `up` stops because it can't find the device.
 2. Turn the latest snapshot into an image. The options match the NixOS image:
 
    ```sh
@@ -330,7 +448,8 @@ AWS keeps the last snapshot of a terminated instance until you delete it.
    stays there: changing it back would replace the new instance.
 4. Run `scripts/pulumi refresh`, which drops the missing instance from the
    state, then `moon run opencode-host:up`.
-5. The restored disk still holds the removed device's login. Open a Session
+5. The restored disk still holds the removed device's login.
+   [Replace the Tailscale key](#replace-the-tailscale-key), then open a Session
    Manager terminal and join the tailnet again, as in step 3 of the design's
    [provisioning sequence](../../docs/designs/opencode-remote-host.md#provisioning-sequence).
 6. Once the new disk has its own snapshot, deregister the image, because AWS
@@ -351,7 +470,8 @@ AWS keeps the last snapshot of a terminated instance until you delete it.
 
 This loses every OpenCode session.
 
-1. Remove the old host from the Tailscale admin console.
+1. Remove the old host from the Tailscale admin console, and take `hostJoined`
+   out of `Pulumi.dev.yaml` until the new host has joined.
 2. If the instance still exists, delete it and its disk. Otherwise Pulumi finds
    nothing to rebuild. **This can't be undone:** list the snapshots first, to be
    sure there is none to restore.
@@ -364,10 +484,12 @@ This loses every OpenCode session.
    aws ec2 wait instance-terminated --region us-east-2 --instance-ids "$instance"
    ```
 
-3. Run `scripts/pulumi refresh`, then `moon run opencode-host:up`. This starts
-   from the NixOS image in `host.ts`. If AWS no longer offers it, pick the
-   newest stable x86_64 image for `us-east-2` from the
-   [NixOS list](https://nixos.github.io/amis/) and update `host.test.ts` too.
+3. Run `scripts/pulumi refresh`, then
+   [replace the Tailscale key](#replace-the-tailscale-key), whose `up` also
+   creates the new instance. This starts from the NixOS image in `host.ts`. If
+   AWS no longer offers it, pick the newest stable x86_64 image for `us-east-2`
+   from the [NixOS list](https://nixos.github.io/amis/) and update
+   `host.test.ts` too.
 4. Repeat the first deployment from step 3 of the design's
    [provisioning sequence](../../docs/designs/opencode-remote-host.md#provisioning-sequence).
    Secrets come from 1Password and code from GitHub.

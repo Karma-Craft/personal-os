@@ -10,7 +10,7 @@ Agents on the host have a shell and outbound internet access, so a confused or p
 1. **Approved-sites list, the main control.** A host firewall lets the OpenCode user, its spare user IDs and the Nix build users out only through a local proxy, which allows approved sites and checks the TLS server name.
 2. **Sandbox plugin, the second layer.** Agent shell commands run under bubblewrap, which hides the server password and OpenCode's own server from them.
 
-OpenCode's web reading therefore opens only approved sites. Web search and Context7 go through a local relay that passes on only searches and documentation questions, because both services can also read any page. Sites are added as each automation needs them. The host also holds only low-privilege, spend-capped keys, and an alert fires if remote access is switched on.
+OpenCode's web reading therefore opens only approved sites. Web search and Context7 go through a local relay that passes on only searches and documentation questions, because both services can also read any page. Sites are added as each automation needs them. The host also holds only low-privilege keys, and an alert fires if remote access is switched on. Its Claude token has no spending cap, only the plan's limits; see [ADR-0016](0016-use-the-claude-subscription-on-the-remote-host.md).
 
 This replaces the 2026-12-30 version of this decision, which relied on the sandbox alone and kept web reading open. A prototype on 2026-12-31 (OpenCode v2.6.7, `opencode-sandbox` commit `ca9f06e`, NixOS in a 1 GiB VM) showed why that isn't enough:
 

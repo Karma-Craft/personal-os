@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { type Inputs, isProtected, outputValue, secretInput } from "./test/pulumi-mocks";
+import { type Inputs, outputValue, secretInput } from "./test/pulumi-mocks";
 import { type DevStack, runDev } from "./test/run-dev";
 
 let stack: DevStack;
@@ -40,10 +40,9 @@ describe("instance", () => {
     });
   });
 
-  it("is protected from termination by AWS and from deletion by Pulumi", async () => {
+  it("is protected from termination by AWS and from deletion by Pulumi", () => {
     expect(instance.disableApiTermination).toBe(true);
-    const host = await import("./host");
-    expect(isProtected(host.instance)).toBe(true);
+    expect(stack.resourcesOfType("aws:ec2/instance:Instance")).toMatchObject([{ protect: true }]);
   });
 
   it("sits in the public subnet behind only the closed security group", () => {
