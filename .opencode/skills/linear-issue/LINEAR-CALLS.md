@@ -31,11 +31,11 @@ most 50.
   project: {id}, milestone: {id}, assignee: {id},
   labels: [{id}],
   parent: {id},
-  relationships: [{isBlockedBy: "MIT-1"}],
+  relationships: [{isBlockedBy: id}], // the blocker's UUID
 }
 ```
 
-`UpdateIssue` takes `issue: {id}` plus only the fields you change. Differences
+`UpdateIssue` takes `issue: {id}` (a UUID) plus only the fields you change. Differences
 from create:
 
 - `labels: [{type: "add", ids: [id]}]` (or `"remove"`).

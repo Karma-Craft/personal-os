@@ -51,5 +51,11 @@ for ((attempt = 1; attempt <= 50; attempt++)); do
   kill -0 "$pid"
   sleep 0.2
 done
-test "$attempt" -le 50
+if [ "$attempt" -gt 50 ]; then
+  echo "check-skills: not every skill was discovered." >&2
+  echo "expected: $(jq -r 'join(" ")' <<<"$expected")" >&2
+  echo "found: $(jq -r --arg root "$(pwd -P)/.opencode/skills/" \
+    '[.data[] | select(.path | startswith($root)) | .id] | sort | join(" ")' "$tmp/skills.json")" >&2
+  exit 1
+fi
 git diff-tree --check HEAD^ HEAD

@@ -12,9 +12,11 @@ import sys
 from urllib.parse import unquote
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
-CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)((?:(?!\n\s*\n).)+?)(?<!`)\1(?!`)", re.S)
-COMMENT = re.compile(r"<!--.*?-->", re.S)
-INLINE_LINK = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+\"[^\"\n]*\")?\s*\)")
+# One pattern, so whichever opens first wins: a `<!--` inside code is code.
+COMMENT_OR_CODE = re.compile(
+    r"(<!--.*?-->)|(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\2(?!`)", re.S
+)
+INLINE_LINK = re.compile(r"\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^)\n]*\)))?\s*\)")
 REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]\n]+\]:\s*(<[^>\n]*>|\S+)", re.M)
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$", re.M)
 HTML_ANCHOR = re.compile(r"<a\s[^>]*?(?:id|name)=\"([^\"]+)\"")
@@ -31,24 +33,29 @@ def blank(match):
 
 
 def without_fences(text):
-    fence = None
+    """Blank the fenced blocks. Also return an unclosed fence's line, or None."""
+    fence, opened = None, None
     lines = []
-    for line in text.split("\n"):
+    for number, line in enumerate(text.split("\n"), 1):
         match = FENCE.match(line)
         if fence is None:
-            fence = match.group(1) if match else None
-            lines.append("" if match else line)
+            # A backtick fence's info string has no backticks: ```a``` is a span.
+            if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
+                fence, opened = match.group(1), number
+                lines.append("")
+            else:
+                lines.append(line)
             continue
-        closes = match and match.group(1).startswith(fence) and not match.group(2).strip()
-        if closes:
-            fence = None
+        if match and match.group(1).startswith(fence) and not match.group(2).strip():
+            fence, opened = None, None
         lines.append("")
-    return COMMENT.sub(blank, "\n".join(lines))
+    return "\n".join(lines), opened
 
 
 def slugs(text):
     """The anchors GitHub gives this Markdown."""
-    text = without_fences(text)
+    text, _ = without_fences(text)
+    text = COMMENT_OR_CODE.sub(lambda m: blank(m) if m.group(1) else m.group(0), text)
     found = set(HTML_ANCHOR.findall(text))
     seen = {}
     for heading in HEADING.findall(text):
@@ -69,7 +76,11 @@ def main():
         source = Path(name)
         if source.suffix != ".md" or not source.is_file():
             continue
-        text = CODE_SPAN.sub(blank, without_fences(source.read_text(encoding="utf-8")))
+        text, unclosed = without_fences(source.read_text(encoding="utf-8"))
+        if unclosed:
+            # Everything after it would go unchecked.
+            broken.append(f"{name}:{unclosed}: unclosed code fence")
+        text = COMMENT_OR_CODE.sub(blank, text)
         for match in sorted(
             [*INLINE_LINK.finditer(text), *REFERENCE.finditer(text)], key=lambda m: m.start()
         ):

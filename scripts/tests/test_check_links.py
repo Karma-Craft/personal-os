@@ -69,5 +69,22 @@ class CheckLinksTest(unittest.TestCase):
         self.assertBroken(result, "#fenced")
 
 
+    def test_comment_opener_in_code_does_not_hide_links(self):
+        result = self.check({"a.md": "`<!--` opens\n[x](gone.md)\n<!-- real -->\n"})
+        self.assertBroken(result, "a.md:2", "gone.md")
+
+    def test_inline_triple_backticks_do_not_open_a_fence(self):
+        result = self.check({"a.md": "```sh``` is the tag\n[x](gone.md)\n"})
+        self.assertBroken(result, "gone.md")
+
+    def test_unclosed_fence_fails(self):
+        result = self.check({"a.md": "    ```\n\n[x](gone.md)\n"})
+        self.assertBroken(result, "a.md:1", "unclosed code fence")
+
+    def test_every_title_style_is_checked(self):
+        result = self.check({"a.md": "[x](one.md 'T')\n[y](two.md (T))\n"})
+        self.assertBroken(result, "one.md", "two.md")
+
+
 if __name__ == "__main__":
     unittest.main()
