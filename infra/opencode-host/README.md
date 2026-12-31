@@ -1,7 +1,7 @@
 # opencode-host
 
 Pulumi program (TypeScript) for the AWS side of the **Remote host**: its
-network, instance, role, daily snapshots and email alerts. nix-config owns
+network, instance, role, daily snapshots, audit trail and email alerts. nix-config owns
 everything inside the operating system. See the
 [design](../../docs/designs/opencode-remote-host.md) and ADRs
 [0007](../../docs/adr/0007-run-opencode-on-an-always-on-ec2-instance.md),
@@ -21,6 +21,8 @@ flowchart LR
   Host -.-> Snapshots
   Host -.->|"metrics"| Alarms["CloudWatch alarms"]
   Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
+  Trail["CloudTrail trail"] -->|"kept 90 days"| Logs[("Log bucket")]
+  Trail -.->|"account events"| Rules["EventBridge rules"] --> Topic
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
@@ -59,8 +61,9 @@ Alarms, budgets and the like each get their own module:
 ### Send an alert
 
 `alerts.ts` owns the topic. A CloudWatch alarm needs only
-`alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email. Any
-other AWS service also needs permission, added in your module:
+`alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email. An
+EventBridge rule needs a role limited to that rule, as in `account-alerts.ts`.
+Any other AWS service also needs permission, added in your module:
 
 ```ts
 import * as AWS from "@pulumi/aws";
@@ -80,8 +83,6 @@ Send to `alertTopic.arn`, which `alerts.ts` also exports.
 A topic has one access policy. `index.ts` writes it after importing every
 module, so your module never edits it. Give a `condition` wherever the service
 supports one.
-AWS's older documentation says EventBridge rules don't, so check before adding
-one there.
 
 Alarms on the `CWAgent` and `AWS/EC2` namespaces must use a metric name from
 MIT-262's table, which `host-alarms.test.ts` holds.
@@ -144,7 +145,18 @@ aws cloudwatch set-alarm-state --region us-east-2 \
   --alarm-name opencode-host-alert-test --state-value ALARM --state-reason test
 ```
 
-Expected after a first deployment. Emails sent before you confirm the
+### Account alerts
+
+One email arrives for each Session Manager session, snapshot sharing change,
+security group change and audit trail change. These are single events, so there
+is no "ended" email. Your own `pulumi up` can cause the last two.
+
+They cover `us-east-2` only. The trail records every Region, and keeps its logs
+in S3 for 90 days.
+
+### After a first deployment
+
+Emails sent before you confirm the
 subscription are lost, so also check the alarm states in the CloudWatch console.
 
 - `opencode-down` fires until the host sends its heartbeat.
@@ -167,6 +179,8 @@ scripts/pulumi refresh --preview-only --expect-no-changes
 - **Don't change the AMI ID or the SSH key to update the host.** Either one
   would replace the instance and its disk, so `protect` refuses. Update the
   system from nix-config.
+- **To delete the audit trail or its bucket on purpose,** first set `protect` to
+  `false` in `audit-trail.ts` and run `up`. AWS deletes only an empty bucket.
 - **To delete the instance on purpose,** first set `protect` and
   `disableApiTermination` to `false` in `host.ts` and run `up`.
 

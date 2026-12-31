@@ -5,6 +5,18 @@ import { type DevStack, runDev } from "./test/run-dev";
 
 // Every resource, as `type::name`, by the module that registers it.
 const resources: Record<string, string[]> = {
+  "account-alerts": [
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-security-group-changed",
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-session-opened",
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-snapshot-shared",
+    "aws:cloudwatch/eventRule:EventRule::opencode-host-trail-changed",
+    "aws:cloudwatch/eventTarget:EventTarget::opencode-host-security-group-changed",
+    "aws:cloudwatch/eventTarget:EventTarget::opencode-host-session-opened",
+    "aws:cloudwatch/eventTarget:EventTarget::opencode-host-snapshot-shared",
+    "aws:cloudwatch/eventTarget:EventTarget::opencode-host-trail-changed",
+    "aws:iam/role:Role::opencode-host-account-alerts",
+    "aws:iam/rolePolicy:RolePolicy::opencode-host-account-alerts",
+  ],
   "alert-test": [
     "aws:cloudwatch/metricAlarm:MetricAlarm::opencode-host-alert-test",
     "aws:iam/role:Role::opencode-host-alert-test",
