@@ -28,8 +28,8 @@ export function emailOnEvent({ name, description, pattern, paths, lines, state }
     state,
   });
 
-  // A role instead of `allowAlertPublisher`: AWS documents how to limit a role
-  // to one rule, but not a topic policy.
+  // A role instead of a statement in the topic's policy: AWS documents how to
+  // limit a role to one rule, but not a topic policy.
   const role = new AWS.iam.Role(name, {
     assumeRolePolicy: Pulumi.jsonStringify({
       Version: "2012-10-17",

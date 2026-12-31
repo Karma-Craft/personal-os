@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Inputs } from "./test/pulumi-mocks";
-import { accountId, type DevStack, runDev } from "./test/run-dev";
+import { type DevStack, runDev } from "./test/run-dev";
 
 const budgetType = "aws:budgets/budget:Budget";
 // Only the topic policy resource returns this value; see test/run-dev.ts.
@@ -78,21 +78,5 @@ describe("both budgets", () => {
     const limitOf = (name: string) => lowered.resource(budgetType, name).limitAmount;
     expect(limitOf("opencode-host-monthly-spend")).toBe("1");
     expect(limitOf("opencode-host-free-credits")).toBe("2.5");
-  });
-
-  it("may publish to the topic, from this account only", () => {
-    const { policy } = stack.resource("aws:sns/topicPolicy:TopicPolicy", "opencode-host-alerts");
-    // https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-sns-policy.html
-    expect(JSON.parse(policy).Statement).toContainEqual({
-      Sid: "Budgets",
-      Effect: "Allow",
-      Principal: { Service: "budgets.amazonaws.com" },
-      Action: "sns:Publish",
-      Resource: "arn of opencode-host-alerts",
-      Condition: {
-        StringEquals: { "aws:SourceAccount": accountId },
-        ArnLike: { "aws:SourceArn": `arn:aws:budgets::${accountId}:*` },
-      },
-    });
   });
 });

@@ -24,11 +24,11 @@ flowchart LR
   Host -.->|"metrics"| Alarms["CloudWatch alarms"]
   DNS -.->|"blocked lookups"| Alarms
   Snapshots -.->|"none for 36 hours"| Alarms
-  DLM -.->|"policy error"| Topic
   Budgets["AWS Budgets"] -.->|"spend and credits"| Topic
   Alarms --> Topic["SNS topic"] --> Email["Owner's email"]
   Trail["CloudTrail trail"] -->|"kept 90 days"| Logs[("Log bucket")]
   Trail -.->|"account events"| Rules["EventBridge rules"] --> Topic
+  DLM -.->|"policy error"| Rules
 ```
 
 Each concern is one module, listed in `index.ts`; the comment at the top of
@@ -70,11 +70,11 @@ Alarms, budgets and the like each get their own module:
 `alerts.ts` owns the topic. How to send to it depends on what notices the
 problem:
 
-| What notices it                                 | Use                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------ |
-| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email        |
-| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email |
-| Another service that publishes, such as Budgets | `allowAlertPublisher`, then send to `alertTopic.arn`                           |
+| What notices it                                 | Use                                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| A CloudWatch alarm                              | `alarmActions: [alertTopic.arn]`, and `okActions` for the "ended" email          |
+| An AWS event, such as a call CloudTrail reports | `emailOnEvent`, which makes the EventBridge rule, its permission and the email   |
+| Another service that publishes, such as Budgets | Add it to `alertTopicPolicy` in `alerts.ts`, then send to `alertTopicPolicy.arn` |
 
 For an event, give the pattern, the values to take from the event and the text.
 `account-alerts.ts` is a full example:
@@ -97,30 +97,8 @@ emailOnEvent({
 });
 ```
 
-For another service, add its permission in your module:
-
-```ts
-import * as AWS from "@pulumi/aws";
-import { allowAlertPublisher } from "./alerts";
-
-const rule = new AWS.cloudwatch.EventRule("opencode-host-example", {
-  eventPattern: JSON.stringify({ source: ["aws.example"] }),
-});
-
-allowAlertPublisher({
-  sid: "ExampleEvents", // unique, letters and digits
-  service: "events.amazonaws.com",
-  condition: { ArnEquals: { "aws:SourceArn": rule.arn } },
-});
-```
-
-A topic has one access policy. `index.ts` writes it after importing every
-module, so your module never edits it. Give a `condition` wherever the service
-supports one.
-
-If AWS may refuse your resource until it can publish, export a function that
-takes the topic policy and call it at the end of `index.ts`, as `budgets.ts`
-does.
+For another service, sending to the policy's ARN instead of the topic's makes
+Pulumi create the permission first. `budgets.ts` does this.
 
 Alarms on the `CWAgent` and `AWS/EC2` namespaces must use a metric name from
 MIT-262's table, which `host-alarms.test.ts` holds.
