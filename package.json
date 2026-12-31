@@ -4,6 +4,7 @@
   "workspaces": [
     "infra/obsidian-backup",
     "infra/obsidian-sync",
+    "infra/opencode-host",
     "libs/oxlint-config"
   ],
   "devDependencies": {

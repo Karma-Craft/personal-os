@@ -1,0 +1,20 @@
+name: opencode-host
+description: AWS network, instance, role and daily snapshots for the remote host that runs OpenCode
+backend:
+  url: s3://pulumi-state-786875389117-us-east-2-an?region=us-east-2
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+# The 1Password item in "Cloud Services" that holds this project's passphrase.
+# scripts/pulumi reads it; Pulumi ignores it. The stack is encrypted with this
+# passphrase, so naming another item makes its secrets unreadable. It must never
+# be in the `opencode-host` vault, which the host can read.
+passphraseItem: pulumi-passphrase-opencode-host
+config:
+  aws:region: us-east-2
+  # The provider refuses to run against any other account.
+  aws:allowedAccountIds:
+    value: ['786875389117']
+  # Personal-account sign-in through the 1Password desktop app; no token.
+  onepassword:account: my.1password.com

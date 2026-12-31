@@ -1,0 +1,18 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+project:
+  name: opencode-host
+
+# Format, lint, typecheck and test come from .moon/tasks/bun-project.yml; the
+# cloud tasks come from .moon/tasks/pulumi-project.yml.
+tags: ['bun', 'pulumi']
+
+tasks:
+  # Also lint the shell wrapper, so `moon run :format :lint :test` covers it.
+  lint:
+    deps:
+      - 'shellcheck'
+  shellcheck:
+    command: 'shellcheck scripts/pulumi'
+    inputs:
+      - 'scripts/pulumi'
