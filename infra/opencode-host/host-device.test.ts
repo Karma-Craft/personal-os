@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type * as HostDevice from "./host-device";
-import { type DevStack, runDev } from "./test/run-dev";
+import { type DevStack, runDev, runDevErrors } from "./test/run-dev";
 
 const deviceKey = "tailscale:index/deviceKey:DeviceKey";
 const deviceTags = "tailscale:index/deviceTags:DeviceTags";
@@ -43,6 +43,13 @@ describe("once hostJoined is true", () => {
     for (const type of [deviceKey, deviceTags]) {
       expect(stack.resourcesOfType(type), type).toMatchObject([{ retainOnDelete: true }]);
     }
+  });
+
+  it("stops the program when two devices have the tag", async () => {
+    const devices = ["old", "new"].map((nodeId) => ({ nodeId, tags: ["tag:opencode-host"] }));
+    expect(await runDevErrors({ hostJoined: "true" }, { devices })).toContain(
+      "2 devices have tag:opencode-host, expected 1",
+    );
   });
 
   it.each([

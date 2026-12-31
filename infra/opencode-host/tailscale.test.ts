@@ -1,15 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type * as TailscaleSignIn from "./tailscale";
 import { secretInput } from "./test/pulumi-mocks";
-import { type DevStack, runDev } from "./test/run-dev";
+import { type DevStack, runDev, runDevErrors } from "./test/run-dev";
 
 let stack: DevStack;
-let tailscale: typeof TailscaleSignIn;
 
 beforeAll(async () => {
   // With every Tailscale resource on.
   stack = await runDev({ hostJoined: "true" });
-  tailscale = await import("./tailscale");
 });
 
 describe("Tailscale sign-in", () => {
@@ -34,10 +31,12 @@ describe("Tailscale sign-in", () => {
     }
   });
 
-  it.each(["username", "password"] as const)("names a blank %s in the error", (field) => {
+  it.each([
+    ["username", { username: "", password: "invented" }],
+    ["password", { username: "invented", password: "" }],
+  ])("stops the program when the OAuth client has no %s", async (field, oauthClient) => {
     // Left blank, the provider would look in the environment instead.
-    const item = { username: "invented", password: "invented", [field]: "" };
-    expect(() => tailscale.requireField(item, field)).toThrow(
+    expect(await runDevErrors(undefined, { oauthClient })).toContain(
       `1Password item "opencode-host Tailscale OAuth client" has no "${field}".`,
     );
   });

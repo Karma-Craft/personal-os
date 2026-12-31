@@ -20,36 +20,64 @@ const settingsItem: Record<string, object[]> = {
   ],
 };
 
-// The Owner's other items that the program reads or must never copy.
-const signInItems: Record<string, object> = {
-  "uuid of Cloud Services/opencode-host Tailscale OAuth client": {
+/** What 1Password and Tailscale hold. A test can pass its own to break something. */
+const outside = {
+  oauthClient: {
     username: "invented OAuth client ID",
     password: "invented OAuth client secret",
   },
-  "uuid of Cloud Services/pulumi-passphrase-opencode-host": {
-    password: "invented Pulumi passphrase",
-  },
+  // One of the Owner's devices, and the host.
+  devices: [
+    { nodeId: "node ID of a laptop", tags: [] as string[] },
+    { nodeId: "node ID of the host", tags: ["tag:opencode-host"] },
+  ],
 };
-
-// The tailnet: one of the Owner's devices, and the host.
-const tailnetDevices = [
-  { nodeId: "node ID of a laptop", tags: [] },
-  { nodeId: "node ID of the host", tags: ["tag:opencode-host"] },
-];
 
 export type DevStack = MockedStack<typeof Index>;
 
 /** Runs `dev`, with any `overrides` to its committed config. */
-export function runDev(overrides?: Record<string, string>): Promise<DevStack> {
+export function runDev(
+  overrides?: Record<string, string>,
+  changed?: Partial<typeof outside>,
+): Promise<DevStack> {
   // index.ts registers resources on import, so import it after the mocks.
-  return runDevModule(() => import("../index"), overrides);
+  return runDevModule(() => import("../index"), overrides, changed);
+}
+
+/**
+ * Like `runDev`, for a program that must fail once it reads a value. Returns
+ * its errors. They reach Pulumi, which stops, as unhandled rejections.
+ */
+export async function runDevErrors(...args: Parameters<typeof runDev>): Promise<string> {
+  const errors: unknown[] = [];
+  const vitestListeners = process.listeners("unhandledRejection");
+  process.removeAllListeners("unhandledRejection");
+  process.on("unhandledRejection", (error) => errors.push(error));
+  try {
+    await runDev(...args);
+    // Node reports a rejection only after the current task.
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    process.removeAllListeners("unhandledRejection");
+    for (const listener of vitestListeners) process.on("unhandledRejection", listener);
+  }
+  return errors.join("\n");
 }
 
 /** Like `runDev`, but loads only what `load` imports. */
 export function runDevModule<T>(
   load: () => Promise<T>,
   overrides?: Record<string, string>,
+  changed?: Partial<typeof outside>,
 ): Promise<MockedStack<T>> {
+  const { oauthClient, devices } = { ...outside, ...changed };
+  // The Owner's other items that the program reads or must never copy.
+  const signInItems: Record<string, object> = {
+    "uuid of Cloud Services/opencode-host Tailscale OAuth client": oauthClient,
+    "uuid of Cloud Services/pulumi-passphrase-opencode-host": {
+      password: "invented Pulumi passphrase",
+    },
+  };
   // A module registers its resources only when it first loads.
   vi.resetModules();
   return runMockedStack(
@@ -93,7 +121,7 @@ export function runDevModule<T>(
           if (!provider) throw new Error("getDevices without the signed-in provider");
           const [{ name, values }] = filters;
           return {
-            devices: tailnetDevices.filter(
+            devices: devices.filter(
               ({ tags }) => name === "tags" && tags.some((tag) => values.includes(tag)),
             ),
           };
